@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Published release tag to rebuild the init image for
+        description: Published release tag with a missing init image
         required: true
         type: string
 
@@ -316,5 +316,15 @@ jobs:
           cosign verify "$image" \
             --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com
-          docker buildx imagetools create --tag "$repository:$RELEASE_TAG" "$image"
+          # The main-branch concurrency group serializes all tag writers.
+          # Only a missing manifest permits publication. Fail closed on registry errors.
+          target="$repository:$RELEASE_TAG"
+          if result="$(docker buildx imagetools inspect "$target" 2>&1)"; then
+            echo "Refusing to replace existing release tag $target" >&2
+            exit 1
+          elif ! grep -Eiq 'manifest unknown|manifest_unknown|not found|404' <<< "$result"; then
+            echo "$result" >&2
+            exit 1
+          fi
+          docker buildx imagetools create --tag "$target" "$image"
           echo "Published \`$repository:$RELEASE_TAG\` as \`$image\`." >> "$GITHUB_STEP_SUMMARY"
