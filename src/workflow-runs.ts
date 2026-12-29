@@ -24,6 +24,7 @@ export interface ApplicationContext {
 
 /** The shallow fields Argo CD supplies in Application tree resource nodes. */
 export interface WorkflowIdentity {
+  orphaned?: boolean;
   name: string;
   namespace?: string;
   uid?: string;
@@ -226,7 +227,7 @@ function cursorPosition(items: WorkflowIdentity[], cursor?: string): number {
 }
 
 export function workflowTreeIdentities(tree: WorkflowTree | WorkflowTree['nodes'] = []): WorkflowIdentity[] {
-  const nodes = Array.isArray(tree) ? tree : [...(tree.nodes || []), ...(tree.orphanedNodes || [])];
+  const nodes = Array.isArray(tree) ? tree : [...(tree.nodes || []), ...(tree.orphanedNodes || []).map(node => ({...node, orphaned: true}))];
   const identities = new Map<string, WorkflowIdentity>();
   for (const identity of nodes
     .filter(node => (text(node.kind) || 'Workflow') === 'Workflow' && (text(node.group) || node.apiVersion?.split('/')[0] || 'argoproj.io') === 'argoproj.io')
@@ -330,7 +331,10 @@ export function correlateWorkflow(
   const tracking = workflow ? trackingValue(workflow) : undefined;
   const appUid = text(application.metadata?.uid) || text(application.uid);
 
-  if (identity && identity.kind === 'Workflow' && identity.name === workflowName && identity.namespace === workflowNamespace) {
+  const compatible = !identity || (identity.name === workflowName &&
+    (!identity.namespace || identity.namespace === workflowNamespace) &&
+    (!identity.uid || !metadata?.uid || identity.uid === metadata.uid));
+  if (compatible && identity && !identity.orphaned && identity.kind === 'Workflow' && identity.namespace === workflowNamespace) {
     evidence.push('exact Workflow identity is present in the selected Application tree');
     return {confidence: 'verified', evidence, reason: evidence[0]};
   }
@@ -343,7 +347,20 @@ export function correlateWorkflow(
     return {confidence: 'verified', evidence, reason: evidence[0]};
   }
   const sameNamespace = Boolean(workflowNamespace && workflowNamespace === applicationDestinationNamespace(application));
-  const templateSignal = Boolean(workflow?.spec?.workflowTemplateRef?.name || identity?.labels?.['workflows.argoproj.io/workflow-template']);
+  // Explicit tracking for a different Application outranks all weak signals.
+  if (tracking) return {confidence: 'unresolved', evidence: [], reason: 'Tracking metadata does not match the selected Application'};
+  if (sameNamespace && appName && compatible) {
+    const keys = ['app.kubernetes.io/part-of', 'app.kubernetes.io/instance'];
+    const matches = keys.filter(key => (metadata?.labels?.[key] ?? identity?.labels?.[key]) === appName);
+    if (matches.length) {
+      return {
+        confidence: 'inferred',
+        evidence: ['namespace matches the Application', ...matches.map(key => key + ' matches the Application name')],
+        reason: 'Matching namespace and ' + matches.join(', ') + ' suggest Application ownership'
+      };
+    }
+  }
+  const templateSignal = Boolean(workflow?.spec?.workflowTemplateRef?.name || (compatible && identity?.labels?.['workflows.argoproj.io/workflow-template']));
   if (sameNamespace && templateSignal) {
     evidence.push('namespace matches the Application');
     evidence.push('Workflow template metadata provides a second weak signal');
