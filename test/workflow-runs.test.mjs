@@ -264,3 +264,15 @@ test('a namespaced orphan needs independent evidence and remains inferred on a c
   assert.equal(page.rows[0].correlation.confidence, 'inferred');
   assert.equal(page.excluded.length, 1);
 });
+
+test('qualified tracking resolves a recreated Workflow only for the matching Application namespace', () => {
+  const app = {...application, metadata: {name: 'payments', namespace: 'team-a'}};
+  const stale = {kind: 'Workflow', name: 'run-1', namespace: 'payments', uid: 'old'};
+  for (const namespace of ['team-a', 'team-b']) {
+    const metadata = {
+      name: 'run-1', namespace: 'payments', uid: 'new',
+      annotations: {'argocd.argoproj.io/tracking-id': namespace + '_payments:argoproj.io/Workflow:payments/run-1'}
+    };
+    assert.equal(correlateWorkflow({metadata}, app, stale).confidence, namespace === 'team-a' ? 'verified' : 'unresolved');
+  }
+});
