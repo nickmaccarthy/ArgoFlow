@@ -141,7 +141,7 @@ export function WorkflowWorkspace({workflow, podHref}: {workflow: WorkflowManife
         {view === 'dag' && !largeWorkflow ? (
           <WorkflowDagView failureId={recoveredOnly ? undefined : first?.id} nodes={filtered} selectedId={selectedId} onSelect={selectNode} />
         ) : view === 'timeline' ? (
-          <WorkflowTimeline all={nodes} nodes={filtered} selectedId={selectedId} onSelect={selectNode} />
+          <WorkflowTimeline key={JSON.stringify([query, phases])} all={nodes} nodes={filtered} selectedId={selectedId} onSelect={selectNode} />
         ) : view === 'grid' ? (
           <WorkflowNodeGrid nodes={filtered} selectedId={selectedId} onSelect={selectNode} onFilterPhases={changePhases} />
         ) : (

@@ -5,6 +5,17 @@ export function failureSummary(nodes: WorkflowNode[], all = nodes) {
   const failures = nodes.filter(node => node.phase === 'Failed' || node.phase === 'Error');
   // A successful retry can leave failed attempts in an otherwise healthy run.
   const recovered = new Set(all.filter(n => n.type === 'Retry' && n.phase === 'Succeeded').flatMap(n => n.retryChildren));
+  // Retry attempts may themselves be DAG or Steps boundaries. Descend via
+  // boundary membership only, since graph edges can reach later tasks.
+  const members = new Map<string, string[]>();
+  for (const n of all) {
+    if (!n.boundaryId) continue;
+    if (!members.has(n.boundaryId)) members.set(n.boundaryId, []);
+    members.get(n.boundaryId)!.push(n.id);
+  }
+  for (const id of recovered) {
+    for (const member of members.get(id) ?? []) recovered.add(member);
+  }
   const candidates = failures.filter(n => !recovered.has(n.id));
   let first: WorkflowNode | undefined;
   let earliest = Infinity;
@@ -52,7 +63,8 @@ export function collapseBoundaries(nodes: WorkflowNode[], collapsed: Set<string>
       if (collapsed.has(parent)) owner = parent;
       parent = byId.get(parent)?.boundaryId;
     }
-    owners.set(node.id, owner);
+    // A malformed boundary cycle must not hide all of its members.
+    owners.set(node.id, parent && seen.has(parent) ? node.id : owner);
   }
   const edges = new Map<string, Set<string>>();
   for (const node of nodes) {

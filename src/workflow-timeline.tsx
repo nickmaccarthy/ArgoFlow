@@ -25,19 +25,16 @@ export function WorkflowTimeline({nodes, all, selectedId, onSelect}: {
 }) {
   const [now, setNow] = React.useState(Date.now);
   const [offset, setOffset] = React.useState(0);
-  const viewport = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     if (!all.some(n => n.phase === 'Running' && !n.finishedAt)) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [all]);
-  React.useLayoutEffect(() => {
-    if (viewport.current) viewport.current.scrollTop = 0;
-    setOffset(0);
-  }, [nodes]);
   const {bars, start, span} = React.useMemo(() => timelineRange(all, now), [all, now]);
   if (!nodes.length) return <p role="status">No nodes match the current filters.</p>;
-  const first = Math.max(0, Math.floor(offset / ROW) - 2);
+  // Refreshes replace the node array. Preserve scroll unless the filter key
+  // changes or the result shrinks below the old viewport.
+  const first = Math.max(0, Math.min(nodes.length - WINDOW, Math.floor(offset / ROW) - 2));
   return <>
     <div className="wf-time-scale">
       <span>{nodes.length} nodes</span>
@@ -45,7 +42,7 @@ export function WorkflowTimeline({nodes, all, selectedId, onSelect}: {
         <small key={t}>{Number((span * t / 1000).toFixed(3))}s</small>) : 'Timing unavailable'}</span>
       <span>Duration</span>
     </div>
-    <div ref={viewport} aria-label="Workflow timeline" role="region" tabIndex={0}
+    <div aria-label="Workflow timeline" role="region" tabIndex={0}
       style={{maxHeight: ROW * 11, overflowY: 'auto'}} onScroll={e => setOffset(e.currentTarget.scrollTop)}>
       <div style={{height: nodes.length * ROW, position: 'relative'}}>
         {nodes.slice(first, first + WINDOW).map((node, i) => {
