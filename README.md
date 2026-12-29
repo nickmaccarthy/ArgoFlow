@@ -78,12 +78,30 @@ When using workflows events I found myself bounching between two differnt UI's, 
 
 | Resource | ArgoFlow experience |
 | --- | --- |
-| `Workflow` | Summary, DAG, list, dense status grid, filters, and node details. |
+| `Workflow` | Failure summary, DAG, timeline, list, dense status grid, filters, and node details. |
 | `WorkflowTemplate` | Entrypoint definition graph and verified related runs. |
 | `CronWorkflow` | Schedule, template context, controller status, and active children. |
 | `EventSource` | Named events, safe routing summary, controller conditions, and downstream chain. |
 | `Sensor` | Dependencies, trigger targets, controller evidence, and resulting Workflows. |
 | `EventBus` | Implementation, controller health, and related Event resources. |
+
+## Troubleshoot a Workflow
+
+Open a run and choose **Earliest recorded failure** to inspect the failed node. ArgoFlow compares finish times among matching Failed and Error nodes. It favors Pods on ties and sets aside attempts whose Retry parent succeeded. If no usable finish time exists, **Inspect failure** makes no claim about order. The highlighted path shows upstream dependencies, which may include successful steps. Timing alone cannot establish the cause.
+
+- **DAG** shows retry counts and attempt numbers. Use **Boundaries** to collapse or expand nested templates. **Expand all** restores the full filtered graph.
+- **Timeline** compares durations against one scale starting at the first timed node. Search and phase filters keep that scale. Running bars advance every second. Missing or reversed intervals have no bar. The view renders a small window of rows even above the 250-node DAG limit.
+- **Pod logs** opens the Pod in Argo CD when the selected failure has a Pod link. **Copy diagnostics** copies whole-run counts, normalized phases, attempt count and failure duration when available. It excludes identifiers, messages, parameters, artifacts, links and logs.
+
+### Optional recovery links
+
+For an installation where one Workflows UI serves the Applications in view, set this in an operator-managed script on the Argo CD page before rendering ArgoFlow.
+
+```js
+window.argoFlowWorkflowsBaseUrl = 'https://workflows.example.org/argo';
+```
+
+Use the trusted HTTPS UI root, including any proxy prefix. Omit credentials, query strings and fragments. Leave it unset for deployments where namespace and name could resolve to the wrong cluster. **Open in Argo Workflows** appears on failed live rows and the run workspace. It opens the run in a separate tab where the operator can review and choose Retry or Resubmit under Workflows permissions. ArgoFlow sends no API request to that server.
 
 ## Verified event chains
 
@@ -267,11 +285,39 @@ ArgoFlow is intentionally read-only.
 - No logs, artifacts, secret values, or Workflow parameters displayed.
 - Controller messages pass through bounded redaction before rendering.
 - Authentication and authorization failures remain distinct from empty results.
-- Operational telemetry contains only feature names, states, durations, and numeric counts.
+- See [operational telemetry](#inspect-operational-telemetry) for the event schema and a local listener.
 
 Event-chain loading is capped at 25 exact manifests and six concurrent workers. Graph rendering is capped at 100 cards, with a bounded list fallback. Workflow DAGs use a 250-node budget; larger Workflows open in scalable list/grid views.
 
 See [ADR 0003](docs/adr/0003-phase-1c-scale-and-paging-boundary.md) for the server-side paging and archive boundary.
+
+### Inspect operational telemetry
+
+To diagnose a slow run list, run this listener in the Argo CD browser console, then open Workflows or change pages. Call `stopArgoFlow()` to remove it. Events are local to this window, with no built-in collection endpoint or replay.
+
+```js
+const stopArgoFlow = (() => {
+  const type = 'argocd-workflows-extension:telemetry';
+  function observe({detail}) {
+    const {event, version, state, durationMs, rowCount, errorCount} = detail || {};
+    console.table([{event, version, state, durationMs, rowCount, errorCount}]);
+  }
+  window.addEventListener(type, observe);
+  return () => window.removeEventListener(type, observe);
+})();
+```
+
+Every event includes `event` and `version`. Additional fields depend on the operation. Durations are milliseconds and counts are nonnegative numbers.
+
+| Event | Fields to inspect |
+| --- | --- |
+| `extension.loaded` | Bundle version |
+| `workflow.ready` | `feature`, `view`, `nodeCount` |
+| `run-page.loaded`, `run-page.failed` | `source`, `state`, `durationMs`, and on load `pageSize`, `rowCount` |
+| `event-resource.loaded`, `event-chain.query`, `event-chain.loaded` | `feature`, `state`, and when available `durationMs`, `readCount`, `errorCount`, `nodeCount` |
+| `render.failed` | `feature`, `state` |
+
+A partial page can still emit `run-page.loaded`. Check the state before interpreting a small row count. Other page scripts can dispatch events too. Validate fields before forwarding them to a collector.
 
 ## Compatibility
 
@@ -365,5 +411,5 @@ Copyright 2026 Nicholas MacCarthy. Licensed under the [Apache License 2.0](LICEN
 - **No ArgoFlow views:** hard-refresh the browser, confirm the `argocd-server` rollout completed, and verify exactly one enabled extension bundle exists under `/tmp/extensions`.
 - **A chain stops at Unknown:** open **Connections needing evidence** and inspect the named Sensor or trigger. ArgoFlow will not invent an edge without direct evidence.
 - **Some resources are missing:** confirm they belong to the same Argo CD Application and that the current user can read them through Argo CD.
-- **Large Workflow opens as a list:** expected above the 250-node DAG budget; use List or Grid for bounded rendering.
+- **Large Workflow opens as a list:** expected above the 250-node DAG budget; use List, Grid or Timeline for bounded rendering.
 - **Build fails:** run `npm ci`, then rerun `npm run check` and inspect the first failing gate.
