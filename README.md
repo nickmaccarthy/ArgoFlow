@@ -103,6 +103,18 @@ window.argoFlowWorkflowsBaseUrl = 'https://workflows.example.org/argo';
 
 Use the trusted HTTPS UI root, including any proxy prefix. Omit credentials, query strings and fragments. Leave it unset for deployments where namespace and name could resolve to the wrong cluster. **Open in Argo Workflows** appears on failed live rows and the run workspace. It opens the run in a separate tab where the operator can review and choose Retry or Resubmit under Workflows permissions. ArgoFlow sends no API request to that server.
 
+## Theme support
+
+ArgoFlow follows Argo CD’s light and dark layout classes, including changes while a view is open. The same phase colors apply to run badges, DAGs, timelines and grids. The compatibility jobs capture both themes for Workflows, Events, DAG, Grid and Timeline in their smoke evidence artifacts.
+
+## Workflow ownership
+
+**Verified** runs have a managed tree identity, an Application owner UID, or direct Argo CD tracking metadata (the `argocd.argoproj.io/tracking-id` annotation or existing `argocd.argoproj.io/instance` tracking label). An orphaned tree entry alone cannot verify ownership.
+
+**Inferred** runs can match `app.kubernetes.io/part-of` or `app.kubernetes.io/instance` exactly to the Application name in its destination namespace. Template metadata in that namespace can also support inference. Conflicting Argo CD tracking blocks these fallbacks. Hover over the confidence label for the reason.
+
+**Unresolved** runs are hidden by default. Labels never expand the set of resources fetched or establish a verified event chain.
+
 ## Verified event chains
 
 ArgoFlow correlates resources only when loaded configuration or controller metadata provides direct evidence.
