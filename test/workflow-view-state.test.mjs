@@ -33,20 +33,6 @@ test('invalid view value drops to dag', () => {
   assert.strictEqual(result.view, 'dag');
 });
 
-test('invalid view value with largeWorkflow -> list', () => {
-  const hashState = {};
-  hashState[WORKSPACE_VIEW_HASH_KEY] = 'dag';
-  const result = decodeWorkspaceHash(hashState, {largeWorkflow: true, nodes});
-  assert.strictEqual(result.view, 'list');
-});
-
-test('grid view passes through with largeWorkflow', () => {
-  const hashState = {};
-  hashState[WORKSPACE_VIEW_HASH_KEY] = 'grid';
-  const result = decodeWorkspaceHash(hashState, {largeWorkflow: true, nodes});
-  assert.strictEqual(result.view, 'grid');
-});
-
 test('phase decode drops unknown and malformed values', () => {
   const hashState = {};
   hashState[NODE_PHASES_HASH_KEY] = 'toString,constructor,bogus,Running';

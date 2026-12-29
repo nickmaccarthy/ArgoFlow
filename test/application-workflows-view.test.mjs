@@ -303,3 +303,12 @@ test('decideSwitchedRunCursor clears a token owned by a third Application', () =
 test('decideSwitchedRunCursor leaves an absent URL cursor uncleared', () => {
   assert.deepEqual(decideSwitchedRunCursor('app-b', {}, undefined), {clearsHash: false, recordOwner: false});
 });
+
+test('explicit incoming owner wins when two Applications use the same offset', () => {
+  const incoming = {cursor: '25', owner: 'app-b'};
+  assert.deepEqual(decideSwitchedRunCursor('app-b', incoming, '25'), {clearsHash: false, recordOwner: false});
+  for (const changed of [true, false]) {
+    assert.deepEqual(resolveRunCursor('app-b', incoming, changed, '25', undefined),
+      {cursor: '25', recordOwner: false, clearsStale: false});
+  }
+});
