@@ -69,7 +69,13 @@ jobs:
         run: |
           kubectl create namespace argo --dry-run=client -o yaml | kubectl apply -f -
           kubectl create namespace argo-events --dry-run=client -o yaml | kubectl apply -f -
-          kubectl apply --server-side -n argo -f "https://raw.githubusercontent.com/argoproj/argo-workflows/v3.7.4/manifests/quick-start-minimal.yaml"
+          # The tagged source manifest still specifies :latest for both images.
+          # Keep the controller, executor and server on the CRD release.
+          set -euo pipefail
+          version=v3.7.4
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/argoproj/argo-workflows/$version/manifests/quick-start-minimal.yaml" \
+            | sed -E "s#(quay.io/argoproj/(workflow-controller|argocli)):latest#\\1:$version#g" \
+            | kubectl apply --server-side -n argo -f -
           kubectl apply --server-side -n argo-events -f "https://raw.githubusercontent.com/argoproj/argo-events/v1.9.11/manifests/install.yaml"
           kubectl wait --for=condition=Established \
             crd/workflows.argoproj.io \
@@ -79,7 +85,7 @@ jobs:
             crd/eventsources.argoproj.io \
             crd/sensors.argoproj.io \
             --timeout=180s
-          kubectl -n argo rollout status deploy/workflow-controller --timeout=300s || true
+          kubectl -n argo rollout status deploy/workflow-controller --timeout=300s
 
       - name: Sync the fixture Application at this commit
         env:
