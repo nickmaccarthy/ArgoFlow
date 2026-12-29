@@ -13,10 +13,10 @@ export type EventViewState = EventResourceState | 'authentication' | 'malformed'
 
 export const EVENT_RESOURCE_STYLES = `
 #workflow-extension .wf-event-health { border: 1px solid currentColor; border-radius: 999px; display: inline-block; font-size: .78rem; font-weight: 700; padding: .16rem .5rem; }
-#workflow-extension .wf-event-health[data-state="Ready"] { color: #168c70; }
-#workflow-extension .wf-event-health[data-state="Active"] { color: #087ca7; }
-#workflow-extension .wf-event-health[data-state="Blocked"] { color: #a86100; }
-#workflow-extension .wf-event-health[data-state="Failed"] { color: #c43d4b; }
+#workflow-extension .wf-event-health[data-state="Ready"] { color: var(--wf-succeeded); }
+#workflow-extension .wf-event-health[data-state="Active"] { color: var(--wf-link); }
+#workflow-extension .wf-event-health[data-state="Blocked"] { color: var(--wf-pending); }
+#workflow-extension .wf-event-health[data-state="Failed"] { color: var(--wf-failed); }
 #workflow-extension .wf-event-health[data-state="Unknown"] { color: var(--wf-muted); }
 #workflow-extension .wf-event-section { margin: 1.25rem 0; }
 #workflow-extension .wf-event-section h4 { margin: 0 0 .5rem; }

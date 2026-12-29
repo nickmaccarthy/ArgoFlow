@@ -12,7 +12,7 @@ import {sensorManifest} from './sensor-resource.ts';
 import {emitExtensionTelemetry, telemetryNow} from './telemetry.ts';
 import {WORKFLOW_ARROW_MARKER, WORKFLOW_ARROW_PATH, workflowEdgePath} from './workflow-graph.ts';
 
-const EVENT_STATE_COLOR = {Ready: '#18BE94', Active: '#0DADEA', Blocked: '#F5A623', Failed: '#E96D76', Unknown: '#6D7F8B'} as const;
+const EVENT_STATE_COLOR = {Ready: 'var(--wf-succeeded)', Active: 'var(--wf-running)', Blocked: 'var(--wf-pending)', Failed: 'var(--wf-failed)', Unknown: 'var(--wf-muted)'} as const;
 
 interface ViewBox { x: number; y: number; width: number; height: number; }
 
@@ -30,7 +30,7 @@ export const EVENT_CHAIN_STYLES = `
 #workflow-extension .event-chain-graph { display: block; height: 34rem; touch-action: none; width: 100%; }
 #workflow-extension .event-chain-graph [role="button"] { cursor: pointer; }
 #workflow-extension .event-chain-graph [role="button"]:focus { outline: none; }
-#workflow-extension .event-chain-graph [role="button"]:focus rect { stroke: #0b74de; stroke-width: 4; }
+#workflow-extension .event-chain-graph [role="button"]:focus rect { stroke: var(--wf-link); stroke-width: 4; }
 #workflow-extension .event-chain-card { fill: var(--wf-panel); opacity: 1; }
 #workflow-extension .event-chain-card-state { font-size: 11px; font-weight: 700; }
 #workflow-extension .event-chain-detail { background: var(--wf-panel); border: 1px solid var(--wf-border); border-radius: 4px; box-shadow: 0 4px 16px rgba(20,40,55,.2); max-width: 24rem; padding: .75rem .85rem; position: absolute; right: .75rem; top: .75rem; z-index: 2; }

@@ -4,11 +4,6 @@ import {WORKFLOW_PHASES, workflowPhaseColor, type WorkflowPhase} from './workflo
 import {WORKFLOW_NODE_PAGE_SIZE, workflowNodePage} from './workflow-list';
 import type {WorkflowNode} from './workflow-nodes';
 
-const WORKFLOW_GRID_COLORS: Record<WorkflowPhase, string> = {
-  Pending: '#E6A700', Running: '#0DADEA', Succeeded: '#18BE94', Failed: '#E96D76',
-  Error: '#B56BD4', Skipped: '#8B9AA5', Omitted: '#A48AD4', Unknown: '#52616B'
-};
-
 export function Phase({node}: {node: WorkflowNode}) {
   return React.createElement('span', {className: 'workflow-phase', 'data-phase': node.phase, style: {color: workflowPhaseColor(node.phase)}}, node.rawPhase || node.phase);
 }
@@ -168,7 +163,7 @@ export function WorkflowNodeGrid({nodes, selectedId, onSelect, onFilterPhases}: 
           'aria-pressed': spotlightPhases.includes(phase),
           onClick: () => setSpotlightPhases(current => current.includes(phase) ? current.filter(value => value !== phase) : [...current, phase])
         },
-          React.createElement('i', {'aria-hidden': true, style: {background: WORKFLOW_GRID_COLORS[phase]}}),
+          React.createElement('i', {'aria-hidden': true, style: {background: workflowPhaseColor(phase)}}),
           `${phase} ${counts.get(phase)}${spotlightPhases.includes(phase) ? ' ×' : ''}`
         ))
       )
@@ -188,7 +183,7 @@ export function WorkflowNodeGrid({nodes, selectedId, onSelect, onFilterPhases}: 
         'data-dimmed': spotlightPhases.length && !spotlightPhases.includes(node.phase) ? 'true' : undefined,
         'data-tooltip': `${index + 1}. ${node.displayName} · ${node.type} · ${node.rawPhase || node.phase}`,
         title: `${index + 1} of ${nodes.length} · ${node.name} · ${node.type} · ${node.rawPhase || node.phase}`,
-        style: {background: WORKFLOW_GRID_COLORS[node.phase]},
+        style: {background: workflowPhaseColor(node.phase)},
         onClick: () => onSelect(node.id)
       }))
     )

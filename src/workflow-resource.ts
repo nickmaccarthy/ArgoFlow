@@ -112,10 +112,7 @@ export function workflowPhase(value?: string): WorkflowPhase {
 }
 
 export function workflowPhaseColor(phase: WorkflowPhase): string {
-  if (phase === 'Running') return '#0DADEA';
-  if (phase === 'Succeeded') return '#18BE94';
-  if (phase === 'Failed' || phase === 'Error') return '#E96D76';
-  return '#6D7F8B';
+  return `var(--wf-${phase.toLowerCase()})`;
 }
 
 export function workflowSummary(workflow?: WorkflowManifest, now = Date.now()): WorkflowSummary {
