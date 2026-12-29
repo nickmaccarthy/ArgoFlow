@@ -6,16 +6,23 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release tag to rebuild the init image for
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-release-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep a release running while GHCR publication and signing finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +52,22 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+      - name: Build and test the offline init image
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/argoflow-image" "$RUNNER_TEMP/argoflow-output"
+          cp dist/extension-workflows.js "$RUNNER_TEMP/argoflow-image/extension-argoflow.js"
+          docker build --file Dockerfile --tag argoflow-extension:ci "$RUNNER_TEMP/argoflow-image"
+          chmod 0777 "$RUNNER_TEMP/argoflow-output"
+          test "$(docker image inspect --format '{{.Config.User}}' argoflow-extension:ci)" = '1000:1000'
+          for attempt in 1 2; do
+            docker run --rm --network none --read-only --cap-drop ALL \
+              --security-opt no-new-privileges \
+              --mount "type=bind,src=$RUNNER_TEMP/argoflow-output,dst=/tmp/extensions" \
+              argoflow-extension:ci
+            cmp dist/extension-workflows.js "$RUNNER_TEMP/argoflow-output/extension-argoflow.js"
+          done
+
       - name: Create kind cluster
         uses: helm/kind-action@v1.12.0
         with:
@@ -60,10 +83,12 @@ jobs:
 
       - name: Mount the ArgoFlow extension into argocd-server
         run: |
-          kubectl -n argocd create configmap argoflow-extension --from-file=extension-argoflow.js=dist/extension-workflows.js
+          set -euo pipefail
+          kind load docker-image argoflow-extension:ci --name argoflow
           kubectl -n argocd patch deploy argocd-server --type=strategic --patch-file test/e2e/argocd-server-extension-patch.yaml
           kubectl -n argocd rollout status deploy/argocd-server --timeout=300s
-          kubectl -n argocd exec deploy/argocd-server -- ls /tmp/extensions
+          kubectl -n argocd exec deploy/argocd-server -- cat /tmp/extensions/extension-argoflow.js \
+            | cmp dist/extension-workflows.js -
 
       - name: Install Argo Workflows v3.7.4 and Argo Events v1.9.11
         run: |
@@ -164,6 +189,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -182,6 +209,112 @@ jobs:
         env:
           ARGOFLOW_VERSION: ${{ steps.version.outputs.version }}
       - run: npm run package:release
-      - run: npm run release
+      - name: Publish release
+        id: publish
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          import semanticRelease from 'semantic-release';
+
+          const result = await semanticRelease();
+          if (result) {
+            appendFileSync(process.env.GITHUB_OUTPUT, `tag=${result.nextRelease.gitTag}\n`);
+          }
+          JS
+
+  publish-image:
+    name: Publish init image to GHCR
+    needs: release
+    if: >-
+      ${{ always() && !cancelled() && github.ref == 'refs/heads/main' &&
+          ((needs.release.result == 'success' && needs.release.outputs.tag != '') ||
+           github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download and verify the published archive
+        id: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag || inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable release tag such as v1.4.0." >&2
+            exit 1
+          fi
+          revision="$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")"
+          git merge-base --is-ancestor "$revision" HEAD
+          gh release view "$RELEASE_TAG" --json isDraft,isPrerelease \
+            | jq -e '.isDraft == false and .isPrerelease == false' >/dev/null
+          assets="$RUNNER_TEMP/argoflow-release"
+          context="$RUNNER_TEMP/argoflow-image"
+          mkdir -p "$assets" "$context"
+          gh release download "$RELEASE_TAG" --dir "$assets" \
+            --pattern extension.tar.gz --pattern extension_checksums.txt
+          (cd "$assets" && sha256sum extension.tar.gz | cmp extension_checksums.txt -)
+          tar -xOzf "$assets/extension.tar.gz" resources/argoflow/extension-argoflow.js \
+            > "$context/extension-argoflow.js"
+          test -s "$context/extension-argoflow.js"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@v3.10.0
+      - name: Build and push the multi-platform image
+        id: image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ runner.temp }}/argoflow-image
+          file: Dockerfile
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,name=ghcr.io/nickmaccarthy/argoflow,push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.release-assets.outputs.revision }}
+            org.opencontainers.image.version=${{ needs.release.outputs.tag || inputs.release_tag }}
+          sbom: true
+          provenance: mode=max
+      - name: Check the published image
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/nickmaccarthy/argoflow@$IMAGE_DIGEST"
+          docker buildx imagetools inspect --raw "$image" | jq -e '
+            [.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64", "arm64"]
+          ' >/dev/null
+          docker pull --platform linux/amd64 "$image"
+          test "$(docker image inspect --format '{{.Config.User}}' "$image")" = '1000:1000'
+          output="$RUNNER_TEMP/argoflow-output"
+          mkdir -m 0777 "$output"
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --mount "type=bind,src=$output,dst=/tmp/extensions" "$image"
+          cmp "$RUNNER_TEMP/argoflow-image/extension-argoflow.js" "$output/extension-argoflow.js"
+      - name: Sign, verify, and tag the image by digest
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag || inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          repository=ghcr.io/nickmaccarthy/argoflow
+          image="$repository@$IMAGE_DIGEST"
+          cosign sign --yes "$image"
+          cosign verify "$image" \
+            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          docker buildx imagetools create --tag "$repository:$RELEASE_TAG" "$image"
+          echo "Published \`$repository:$RELEASE_TAG\` as \`$image\`." >> "$GITHUB_STEP_SUMMARY"
