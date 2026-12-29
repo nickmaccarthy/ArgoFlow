@@ -1,0 +1,8 @@
+# Keep ArgoFlow documentation current
+
+Apply this rule automatically to every change in this repository.
+
+1. Check the diff against the shipped behavior. Update README.md in the same PR for features, defaults, limits, URLs, permissions, compatibility, installation, recovery or distribution changes. Preserve other extensions in examples.
+2. Record user-visible changes in CHANGELOG.md under Unreleased until publication. Check GitHub Releases and the actual CI run after publication. Promote the entry to a dated release, refresh all installation pins and add a versioned evidence record with verified digests and coverage. Never infer a release from package.json, claim untested platforms or relabel older screenshots.
+3. Keep the compatibility table and badge aligned with the workflow matrix. Update CONTRIBUTING.md and SECURITY.md when the workflow or reporting path changes. Remove delivered roadmap claims and distinguish proposals from supported behavior. Preserve historic evidence and ADRs.
+4. Run node --test test/documentation.test.mjs and npm run check. Resolve drift before handoff. If a check cannot run, identify it and the missing evidence. Do not invent screenshots, results or release dates.
