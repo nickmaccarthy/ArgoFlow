@@ -198,9 +198,125 @@ Restart or roll out `argocd-server`, hard-refresh Argo CD, then open an Applicat
 
 See Argo CD's [UI extension documentation](https://argo-cd.readthedocs.io/en/stable/developer-guide/extensions/ui-extensions/) for the supported bundle-loading contract.
 
-### Install with the Argo CD Helm chart
+### Install with the OCI init image
 
-The Argo CD Helm chart has built-in support for the Argo CD extension installer. Pin the ArgoFlow version rather than using a mutable `latest` URL:
+Release images are published to [GHCR](https://github.com/nickmaccarthy/ArgoFlow/pkgs/container/argoflow) for Linux amd64 and arm64. The image contains the compiled JavaScript from the checksum-verified release archive. It runs as UID/GID 1000 and copies the bundle to `/tmp/extensions/extension-argoflow.js` before Argo CD starts. The node needs access to the registry to pull the image. The init container itself can run offline with a read-only root filesystem.
+
+Choose the tag of a release that has an image. For production, verify the image as shown below and pin it as `ghcr.io/nickmaccarthy/argoflow@sha256:<verified-digest>`.
+
+#### Argo CD Helm values
+
+Merge these values into your existing Argo CD Helm release. Helm replaces lists, so append ArgoFlow to `server.initContainers` and retain any other entries. The chart creates and mounts the shared `extensions` volume when `server.extensions.enabled` is true.
+
+```yaml
+server:
+  extensions:
+    enabled: true
+    extensionList: []
+  initContainers:
+    - name: extension-argoflow
+      image: ghcr.io/nickmaccarthy/argoflow:v1.4.0
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+      volumeMounts:
+        - name: extensions
+          mountPath: /tmp/extensions
+```
+
+If you already use `extensionList` for other extensions, keep their entries and remove the ArgoFlow entry when switching to the image. See the [Argo CD Helm chart](https://github.com/argoproj/argo-helm/tree/main/charts/argo-cd) for the values supported by your version.
+
+#### Kustomize
+
+Save this strategic-merge patch as `argoflow-extension-patch.yaml` in your Argo CD overlay.
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: argocd-server
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: extension-argoflow
+          image: ghcr.io/nickmaccarthy/argoflow:v1.4.0
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: extensions
+              mountPath: /tmp/extensions
+      containers:
+        - name: argocd-server
+          volumeMounts:
+            - name: extensions
+              mountPath: /tmp/extensions
+              readOnly: true
+      volumes:
+        - name: extensions
+          emptyDir: {}
+```
+
+Add it to the overlay's `kustomization.yaml`.
+
+```yaml
+patches:
+  - path: argoflow-extension-patch.yaml
+```
+
+If your Deployment or server container has a different name, adjust its corresponding `name` field. If you already mount a shared extensions volume, reuse it and keep the existing server mount settings.
+
+After applying either configuration, wait for `argocd-server` to roll out. Update the image tag or digest to upgrade. Remove the init container or its Kustomize patch to uninstall ArgoFlow.
+
+#### Verify and mirror to Amazon ECR
+
+Resolve the image tag to its index digest with Crane, verify the keyless Cosign signature against the main branch release workflow, then check both platforms’ release labels with jq. The image index also includes BuildKit SBOM and provenance attestations for each platform.
+
+```bash
+set -euo pipefail
+tag=v1.4.0 # Set this to your release tag.
+source_image=ghcr.io/nickmaccarthy/argoflow
+digest="$(crane digest "$source_image:$tag")"
+cosign verify "$source_image@$digest" \
+  --certificate-identity https://github.com/nickmaccarthy/ArgoFlow/.github/workflows/ci-release.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+for platform in linux/amd64 linux/arm64; do
+  crane config --platform "$platform" "$source_image@$digest" |
+    jq -e --arg tag "$tag" '.config.Labels["org.opencontainers.image.version"] == $tag'
+done
+```
+
+After verification, use the same digest when copying to an existing ECR repository. Crane copies the full index, including both platforms and the attached BuildKit attestations. The commands below verify the signature at GHCR before mirroring and check that ECR serves the same index digest.
+
+```bash
+region=us-east-1
+registry=123456789012.dkr.ecr.us-east-1.amazonaws.com # Set your AWS account and region.
+mirror="$registry/argoflow"
+aws ecr get-login-password --region "$region" | crane auth login "$registry" --username AWS --password-stdin
+crane copy "$source_image@$digest" "$mirror:$tag"
+test "$(crane digest "$mirror:$tag")" = "$digest"
+```
+
+Use `$mirror@$digest` in the init container's image field and grant the cluster permission to pull from ECR.
+
+### Install from a GitHub release archive
+
+The Argo CD Helm chart also supports the Argo CD extension installer. Use the archive and checksum URLs for the same pinned release.
 
 ```yaml
 server:
@@ -217,58 +333,7 @@ server:
             value: https://github.com/nickmaccarthy/ArgoFlow/releases/download/v1.0.0/extension_checksums.txt
 ```
 
-Apply the values through your existing Argo CD Helm release, then wait for `argocd-server` to roll out. Change all three version references when upgrading.
-
-### Install with Kustomize
-
-Add this strategic-merge patch to the overlay that installs Argo CD:
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: argocd-server
-spec:
-  template:
-    spec:
-      initContainers:
-        - name: extension-argoflow
-          image: quay.io/argoprojlabs/argocd-extension-installer:v1.0.1
-          env:
-            - name: EXTENSION_NAME
-              value: argoflow
-            - name: EXTENSION_URL
-              value: https://github.com/nickmaccarthy/ArgoFlow/releases/download/v1.0.0/extension.tar.gz
-            - name: EXTENSION_CHECKSUM_URL
-              value: https://github.com/nickmaccarthy/ArgoFlow/releases/download/v1.0.0/extension_checksums.txt
-          volumeMounts:
-            - name: extensions
-              mountPath: /tmp/extensions/
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 1000
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-                - ALL
-      containers:
-        - name: argocd-server
-          volumeMounts:
-            - name: extensions
-              mountPath: /tmp/extensions/
-      volumes:
-        - name: extensions
-          emptyDir: {}
-```
-
-Reference it from your existing `kustomization.yaml`:
-
-```yaml
-patches:
-  - path: argoflow-extension-patch.yaml
-```
-
-If your Argo CD Deployment or server container uses a different name, update both `argocd-server` fields. For production, pin the installer image by digest. Remove the patch or Helm `extensionList` entry to uninstall ArgoFlow.
+Apply the values through your existing Argo CD Helm release and wait for `argocd-server` to roll out. Change both URLs when upgrading or remove the entry to uninstall ArgoFlow.
 
 ### Local development lab
 
