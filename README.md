@@ -206,7 +206,7 @@ Choose the tag of a release that has an image. For production, verify the image 
 
 #### Argo CD Helm values
 
-Add these values to your existing Argo CD Helm release. The chart creates and mounts the shared `extensions` volume when `server.extensions.enabled` is true.
+Merge these values into your existing Argo CD Helm release. Helm replaces lists, so append ArgoFlow to `server.initContainers` and retain any other entries. The chart creates and mounts the shared `extensions` volume when `server.extensions.enabled` is true.
 
 ```yaml
 server:
@@ -285,15 +285,20 @@ After applying either configuration, wait for `argocd-server` to roll out. Updat
 
 #### Verify and mirror to Amazon ECR
 
-Resolve the image tag to its index digest with Crane, then verify the keyless Cosign signature against the main branch release workflow. The image index also includes BuildKit SBOM and provenance attestations for each platform.
+Resolve the image tag to its index digest with Crane, verify the keyless Cosign signature against the main branch release workflow, then check both platforms’ release labels with jq. The image index also includes BuildKit SBOM and provenance attestations for each platform.
 
 ```bash
+set -euo pipefail
 tag=v1.4.0 # Set this to your release tag.
 source_image=ghcr.io/nickmaccarthy/argoflow
 digest="$(crane digest "$source_image:$tag")"
 cosign verify "$source_image@$digest" \
   --certificate-identity https://github.com/nickmaccarthy/ArgoFlow/.github/workflows/ci-release.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
+for platform in linux/amd64 linux/arm64; do
+  crane config --platform "$platform" "$source_image@$digest" |
+    jq -e --arg tag "$tag" '.config.Labels["org.opencontainers.image.version"] == $tag'
+done
 ```
 
 After verification, use the same digest when copying to an existing ECR repository. Crane copies the full index, including both platforms and the attached BuildKit attestations. The commands below verify the signature at GHCR before mirroring and check that ECR serves the same index digest.
