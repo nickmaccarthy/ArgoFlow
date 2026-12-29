@@ -39,6 +39,8 @@ export const RUN_LIFECYCLE_HASH_KEY = 'runs.lifecycle';
 export const RUN_FROM_HASH_KEY = 'runs.from';
 export const RUN_TO_HASH_KEY = 'runs.to';
 
+const RUN_PHASES: readonly string[] = [...WORKFLOW_PHASES, 'Unknown'];
+
 export interface RunViewHashState {
   source: RunSource;
   cursor?: string;
@@ -58,7 +60,7 @@ export function decodeRunViewHash(hashState: HashState): RunViewHashState {
     cursor: hashState[RUN_CURSOR_HASH_KEY],
     cursorOwner: hashState[RUN_CURSOR_OWNER_HASH_KEY],
     filters: {
-      phase: (WORKFLOW_PHASES as readonly string[]).includes(hashState[RUN_PHASE_HASH_KEY] ?? '') ? hashState[RUN_PHASE_HASH_KEY] as WorkflowPhase : '',
+      phase: RUN_PHASES.includes(hashState[RUN_PHASE_HASH_KEY] ?? '') ? hashState[RUN_PHASE_HASH_KEY] as WorkflowPhase : '',
       lifecycle: ['active', 'completed'].includes(hashState[RUN_LIFECYCLE_HASH_KEY] ?? '') ? hashState[RUN_LIFECYCLE_HASH_KEY] as RunFilters['lifecycle'] : 'all',
       query: hashState[RUN_QUERY_HASH_KEY] ?? '',
       namespace: hashState[RUN_NAMESPACE_HASH_KEY] ?? '',
@@ -429,7 +431,7 @@ function RunFiltersForm({filters, setFilters, source, changeSource}: {
       React.createElement('label', {className: 'wf-field'}, React.createElement('span', null, 'Search'), React.createElement('input', {type: 'search', value: filters.query, onChange: update('query'), placeholder: 'Run or template', 'aria-label': 'Filter by name or template'})),
       React.createElement('label', {className: 'wf-field'}, React.createElement('span', null, 'Status'), React.createElement('select', {value: filters.phase, onChange: update('phase'), 'aria-label': 'Filter by status'},
         React.createElement('option', {value: ''}, 'All statuses'),
-        [...WORKFLOW_PHASES, 'Unknown'].map(phase => React.createElement('option', {key: phase, value: phase}, phase))
+        RUN_PHASES.map(phase => React.createElement('option', {key: phase, value: phase}, phase))
       )),
       React.createElement('label', {className: 'wf-field'}, React.createElement('span', null, 'Run state'), React.createElement('select', {value: filters.lifecycle, onChange: update('lifecycle'), 'aria-label': 'Filter active or completed runs'},
         React.createElement('option', {value: 'all'}, 'Active and completed'),
@@ -623,15 +625,12 @@ export function ApplicationWorkflowsView({application, tree, archive, baseUrl, f
     };
   }, [application, applicationKey, archive, baseUrl, cursor, fetcher, refreshToken, requestKey, source, tree]);
 
-  // External hash navigation (back/forward, manual edits, host-driven) is
-  // authoritative: re-derive the deep-linkable inputs through the same decoder
-  // used on mount. Keyed on externalRevision alone — own patches write through
-  // replaceState, which never fires hashchange, so the view cannot fight its own
-  // writes. The initial pass is skipped so mount defaults survive. The request
-  // effect reloads on its own because source/cursor/requestKey change here.
+  // A host can replace the URL before the hashchange event arrives. Read
+  // the cursor and its owner together from the live URL when reconciling,
+  // so a freshly patched owner can never be paired with a stale token.
   React.useEffect(() => {
-    if (externalRevision === 0) return;
-    const next = decodeRunViewHash(hashState);
+    if (externalRevision === 0 && !applicationChanged) return;
+    const next = decodeRunViewHash(parseHashState(window.location.hash));
     const resolved = resolveRunCursor(applicationKey, {cursor: next.cursor, owner: next.cursorOwner}, applicationChanged, staleCursorRef.current, cursor);
     // Label a newly adopted owner-less token so later navigations can attribute it.
     if (resolved.recordOwner) patchHash({[RUN_CURSOR_OWNER_HASH_KEY]: applicationKey});
