@@ -338,7 +338,10 @@ export function correlateWorkflow(
     evidence.push('exact Workflow identity is present in the selected Application tree');
     return {confidence: 'verified', evidence, reason: evidence[0]};
   }
-  if (tracking && appName && (tracking === appName || tracking.startsWith(`${appName}:`))) {
+  // Argo CD prefixes the instance name outside its control-plane namespace.
+  const instance = tracking?.split(':', 1)[0];
+  const appNamespace = applicationNamespace(application);
+  if (appName && (instance === appName || (appNamespace && instance === `${appNamespace}_${appName}`))) {
     evidence.push('Argo CD tracking metadata names the selected Application');
     return {confidence: 'verified', evidence, reason: evidence[0]};
   }
