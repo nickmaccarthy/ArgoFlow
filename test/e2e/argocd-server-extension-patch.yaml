@@ -1,14 +1,30 @@
-# Mounts the built extension bundle into the argocd-server extensions directory.
-# Strategic merge keys (container name, volume name, mountPath) make this idempotent.
+# Populate a shared volume with the same init image used for releases.
 spec:
   template:
     spec:
+      initContainers:
+        - name: extension-argoflow
+          image: argoflow-extension:ci
+          imagePullPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: extensions
+              mountPath: /tmp/extensions
       containers:
         - name: argocd-server
           volumeMounts:
-            - name: argoflow-extensions
+            - name: extensions
               mountPath: /tmp/extensions
+              readOnly: true
       volumes:
-        - name: argoflow-extensions
-          configMap:
-            name: argoflow-extension
+        - name: extensions
+          emptyDir: {}
