@@ -117,7 +117,7 @@ export function resolveRunCursor(
   currentCursor: string | undefined
 ): {cursor?: string; recordOwner: boolean; clearsStale: boolean} {
   if (hash.cursor === undefined) return {recordOwner: false, clearsStale: false};
-  if (hash.cursor === staleCursor) return {recordOwner: false, clearsStale: true};
+  if (hash.owner !== applicationKey && hash.cursor === staleCursor) return {recordOwner: false, clearsStale: true};
   if (hash.owner === applicationKey) return {cursor: hash.cursor, recordOwner: false, clearsStale: false};
   if (hash.owner === undefined && applicationChanged) return {cursor: hash.cursor, recordOwner: true, clearsStale: false};
   return {cursor: currentCursor, recordOwner: false, clearsStale: false};
@@ -137,7 +137,7 @@ export function decideSwitchedRunCursor(
   outgoingCursor: string | undefined
 ): {clearsHash: boolean; recordOwner: boolean} {
   if (live.cursor === undefined) return {clearsHash: false, recordOwner: false};
-  if (live.cursor === outgoingCursor) return {clearsHash: true, recordOwner: false};
+  if (live.owner !== applicationKey && live.cursor === outgoingCursor) return {clearsHash: true, recordOwner: false};
   if (live.owner === undefined) return {clearsHash: false, recordOwner: true};
   return {clearsHash: live.owner !== applicationKey, recordOwner: false};
 }
@@ -608,10 +608,11 @@ export function ApplicationWorkflowsView({application, tree, archive, baseUrl, f
     const resolved = resolveRunCursor(applicationKey, {cursor: next.cursor, owner: next.cursorOwner}, applicationChanged, staleCursorRef.current, cursor);
     // Label a newly adopted owner-less token so later navigations can attribute it.
     if (resolved.recordOwner) patchHash({[RUN_CURSOR_OWNER_HASH_KEY]: applicationKey});
-    // A token equal to the outgoing Application's is known-foreign — a host or history
+    // An unclaimed token equal to the outgoing Application's is treated as foreign — a host or history
     // navigation can reintroduce it — so drop it from the URL while the live URL still
     // carries it, which leaves a newly written token for the incoming Application alone.
-    if (resolved.clearsStale && liveRunCursor().cursor === staleCursorRef.current) {
+    const live = liveRunCursor();
+    if (resolved.clearsStale && live.owner !== applicationKey && live.cursor === staleCursorRef.current) {
       patchHash({[RUN_CURSOR_HASH_KEY]: undefined, [RUN_CURSOR_OWNER_HASH_KEY]: undefined});
     }
     setSource(next.source);
