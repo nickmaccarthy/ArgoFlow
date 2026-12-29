@@ -1,5 +1,6 @@
 import React from 'react';
 
+import {workflowsHref} from './workflow-triage';
 import {argoResourceHref} from './argo-resource-link.ts';
 import type {ApplicationViewExtensionProps} from './host';
 import {
@@ -38,6 +39,8 @@ export const RUN_LIFECYCLE_HASH_KEY = 'runs.lifecycle';
 export const RUN_FROM_HASH_KEY = 'runs.from';
 export const RUN_TO_HASH_KEY = 'runs.to';
 
+const RUN_PHASES: readonly string[] = [...WORKFLOW_PHASES, 'Unknown'];
+
 export interface RunViewHashState {
   source: RunSource;
   cursor?: string;
@@ -57,7 +60,7 @@ export function decodeRunViewHash(hashState: HashState): RunViewHashState {
     cursor: hashState[RUN_CURSOR_HASH_KEY],
     cursorOwner: hashState[RUN_CURSOR_OWNER_HASH_KEY],
     filters: {
-      phase: (WORKFLOW_PHASES as readonly string[]).includes(hashState[RUN_PHASE_HASH_KEY] ?? '') ? hashState[RUN_PHASE_HASH_KEY] as WorkflowPhase : '',
+      phase: RUN_PHASES.includes(hashState[RUN_PHASE_HASH_KEY] ?? '') ? hashState[RUN_PHASE_HASH_KEY] as WorkflowPhase : '',
       lifecycle: ['active', 'completed'].includes(hashState[RUN_LIFECYCLE_HASH_KEY] ?? '') ? hashState[RUN_LIFECYCLE_HASH_KEY] as RunFilters['lifecycle'] : 'all',
       query: hashState[RUN_QUERY_HASH_KEY] ?? '',
       namespace: hashState[RUN_NAMESPACE_HASH_KEY] ?? '',
@@ -206,6 +209,23 @@ body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-resource-link
 #workflow-extension .wf-resource-link:hover, #workflow-extension .wf-node-pod-link:hover { text-decoration: underline; }
 #workflow-extension .wf-workspace { border-top: 1px solid var(--wf-border); padding-top: 1rem; }
 #workflow-extension .wf-workspace-header { align-items: center; display: flex; gap: 1rem; justify-content: space-between; margin-bottom: .75rem; }
+#workflow-extension .wf-workspace-header, #workflow-extension .wf-dag-controls { flex-wrap: wrap; }
+#workflow-extension .wf-triage { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .75rem; }
+#workflow-extension .wf-triage[data-failed=true] { border-left: 4px solid #e96d76; background: rgba(233,109,118,.08); padding: .65rem; }
+#workflow-extension .wf-triage button { padding: .3rem .6rem; cursor: pointer; overflow-wrap: anywhere; }
+#workflow-extension .wf-dag-edge[data-path=true] { color: #cf4959; stroke-width: 3; }
+#workflow-extension g[data-path=true] .wf-dag-card { fill: rgba(233,109,118,.12); }
+#workflow-extension g[data-failure=true] .wf-dag-card { stroke-width: 5; }
+#workflow-extension .wf-dag-controls select { max-width: 50%; margin-right: auto; }
+#workflow-extension .wf-time-row, #workflow-extension .wf-time-scale { display: grid; grid-template-columns: 26% 1fr 6rem; gap: .5rem; align-items: center; padding: 0 .5rem; text-align: left; }
+#workflow-extension .wf-time-scale { padding-block: .4rem; color: var(--wf-muted); }
+#workflow-extension .wf-time-scale span:nth-child(2) { display: flex; justify-content: space-between; }
+#workflow-extension .wf-time-row { min-height: 0; line-height: 1.15; box-sizing: border-box; width: 100%; position: absolute; border: 0; border-bottom: 1px solid var(--wf-border); border-radius: 0; background: var(--wf-panel); color: inherit; cursor: pointer; }
+#workflow-extension .wf-time-row:hover, #workflow-extension .wf-time-row[aria-pressed=true] { background: rgba(13,173,234,.12); }
+#workflow-extension .wf-time-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#workflow-extension .wf-time-row small { display: block; line-height: 1.1; }
+#workflow-extension .wf-time-track { position: relative; height: 1rem; background: repeating-linear-gradient(to right,var(--wf-border) 0 1px,transparent 1px 25%); }
+#workflow-extension .wf-time-track span { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 3px; }
 #workflow-extension .wf-workspace-header h4 { margin: 0; }
 #workflow-extension .wf-segmented { display: inline-flex; }
 #workflow-extension .wf-segmented button { border-radius: 0; cursor: pointer; min-width: 4.5rem; padding: .3rem .75rem; }
@@ -411,7 +431,7 @@ function RunFiltersForm({filters, setFilters, source, changeSource}: {
       React.createElement('label', {className: 'wf-field'}, React.createElement('span', null, 'Search'), React.createElement('input', {type: 'search', value: filters.query, onChange: update('query'), placeholder: 'Run or template', 'aria-label': 'Filter by name or template'})),
       React.createElement('label', {className: 'wf-field'}, React.createElement('span', null, 'Status'), React.createElement('select', {value: filters.phase, onChange: update('phase'), 'aria-label': 'Filter by status'},
         React.createElement('option', {value: ''}, 'All statuses'),
-        [...WORKFLOW_PHASES, 'Unknown'].map(phase => React.createElement('option', {key: phase, value: phase}, phase))
+        RUN_PHASES.map(phase => React.createElement('option', {key: phase, value: phase}, phase))
       )),
       React.createElement('label', {className: 'wf-field'}, React.createElement('span', null, 'Run state'), React.createElement('select', {value: filters.lifecycle, onChange: update('lifecycle'), 'aria-label': 'Filter active or completed runs'},
         React.createElement('option', {value: 'all'}, 'Active and completed'),
@@ -434,6 +454,14 @@ function RunFiltersForm({filters, setFilters, source, changeSource}: {
   );
 }
 
+function RecoveryLink({row}: {row: WorkflowRunRow}) {
+  if (row.source !== 'Live' || (row.phase !== 'Failed' && row.phase !== 'Error')) return null;
+  const href = workflowsHref(row.namespace || row.identity.namespace, row.name);
+  return href ? React.createElement('a', {
+    className: 'wf-resource-link', href, target: '_blank', rel: 'noopener noreferrer'
+  }, 'Open in Argo Workflows ↗') : null;
+}
+
 function RunsTable({rows}: {rows: WorkflowRunRow[]}) {
   return React.createElement(
     'div',
@@ -447,7 +475,8 @@ function RunsTable({rows}: {rows: WorkflowRunRow[]}) {
       React.createElement('td', null, React.createElement('span', {className: 'workflow-phase', style: {color: workflowPhaseColor(row.phase)}}, row.rawPhase || row.phase)),
       React.createElement('td', null,
         React.createElement('a', {className: 'wf-run-link', href: workflowRunHref(row), title: row.name}, row.name),
-        React.createElement('span', {className: 'wf-meta', title: row.correlation.reason}, `${row.namespace || 'No namespace'} · ${row.correlation.confidence === 'verified' ? 'Verified' : row.correlation.confidence === 'inferred' ? 'Inferred' : 'Unverified'}`)
+        React.createElement('span', {className: 'wf-meta', title: row.correlation.reason}, `${row.namespace || 'No namespace'} · ${row.correlation.confidence === 'verified' ? 'Verified' : row.correlation.confidence === 'inferred' ? 'Inferred' : 'Unverified'}`),
+        React.createElement(RecoveryLink, {row})
       ),
       React.createElement('td', null, React.createElement('span', {title: display(row.templateReference)}, templateName(row.templateReference)), row.progress ? React.createElement('span', {className: 'wf-meta'}, row.progress) : null),
       React.createElement('td', {title: row.startedAt || row.createdAt}, formatRunAge(row.startedAt || row.createdAt)),
@@ -596,15 +625,12 @@ export function ApplicationWorkflowsView({application, tree, archive, baseUrl, f
     };
   }, [application, applicationKey, archive, baseUrl, cursor, fetcher, refreshToken, requestKey, source, tree]);
 
-  // External hash navigation (back/forward, manual edits, host-driven) is
-  // authoritative: re-derive the deep-linkable inputs through the same decoder
-  // used on mount. Keyed on externalRevision alone — own patches write through
-  // replaceState, which never fires hashchange, so the view cannot fight its own
-  // writes. The initial pass is skipped so mount defaults survive. The request
-  // effect reloads on its own because source/cursor/requestKey change here.
+  // A host can replace the URL before the hashchange event arrives. Read
+  // the cursor and its owner together from the live URL when reconciling,
+  // so a freshly patched owner can never be paired with a stale token.
   React.useEffect(() => {
-    if (externalRevision === 0) return;
-    const next = decodeRunViewHash(hashState);
+    if (externalRevision === 0 && !applicationChanged) return;
+    const next = decodeRunViewHash(parseHashState(window.location.hash));
     const resolved = resolveRunCursor(applicationKey, {cursor: next.cursor, owner: next.cursorOwner}, applicationChanged, staleCursorRef.current, cursor);
     // Label a newly adopted owner-less token so later navigations can attribute it.
     if (resolved.recordOwner) patchHash({[RUN_CURSOR_OWNER_HASH_KEY]: applicationKey});

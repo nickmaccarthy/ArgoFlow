@@ -205,11 +205,12 @@ function WorkflowTab({resource, tree}: ResourceExtensionProps) {
         podHref: node => {
           if (!node.podName) return undefined;
           const suffix = node.id.startsWith(`${summary.name}-`) ? node.id.slice(summary.name!.length) : '';
-          const treePod = tree?.nodes?.find(item =>
+          const pods = tree?.nodes?.filter(item =>
             item.kind === 'Pod' &&
             item.namespace === summary.namespace &&
-            (item.name === node.podName || Boolean(suffix && item.name?.endsWith(suffix)))
-          );
+            (item.name === node.podName || Boolean(suffix && item.name?.startsWith(summary.name + '-') && item.name.endsWith(suffix)))
+          ) || [];
+          const treePod = pods.find(item => item.name === node.podName) ?? (pods.length === 1 ? pods[0] : undefined);
           return argoResourceHref({kind: 'Pod', namespace: summary.namespace, name: treePod?.name || node.podName}, 'logs');
         }
       })

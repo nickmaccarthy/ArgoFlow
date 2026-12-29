@@ -4,7 +4,7 @@ declare const __ARGOFLOW_VERSION__: string;
 export const EXTENSION_VERSION = typeof __ARGOFLOW_VERSION__ === 'string' ? __ARGOFLOW_VERSION__ : 'unversioned';
 export const TELEMETRY_EVENT = 'argocd-workflows-extension:telemetry';
 const TELEMETRY_EVENTS = ['extension.loaded', 'workflow.ready', 'run-page.loaded', 'run-page.failed', 'event-resource.loaded', 'event-chain.query', 'event-chain.loaded', 'render.failed'] as const;
-const FEATURES = ['live-runs', 'archive-runs', 'workflow-dag', 'workflow-list', 'workflow-grid', 'resource-workflow', 'resource-template', 'resource-cron', 'resource-event-source', 'resource-sensor', 'resource-event-bus', 'event-chain', 'application-events'] as const;
+const FEATURES = ['live-runs', 'archive-runs', 'workflow-dag', 'workflow-list', 'workflow-grid', 'workflow-timeline', 'resource-workflow', 'resource-template', 'resource-cron', 'resource-event-source', 'resource-sensor', 'resource-event-bus', 'event-chain', 'application-events'] as const;
 const STATES = ['loading', 'ready', 'empty', 'partial', 'truncated', 'stale', 'authentication', 'permission', 'missing', 'malformed', 'unsupported', 'error', 'unavailable'] as const;
 
 export type ExtensionTelemetryEvent = typeof TELEMETRY_EVENTS[number];
@@ -19,7 +19,7 @@ export interface ExtensionTelemetryMetrics {
   rowCount?: number;
   source?: 'Live' | 'Archive';
   state?: typeof STATES[number];
-  view?: 'dag' | 'list' | 'grid';
+  view?: 'dag' | 'list' | 'grid' | 'timeline';
 }
 
 export function telemetryDetail(event: ExtensionTelemetryEvent, metrics: ExtensionTelemetryMetrics = {}) {
@@ -34,7 +34,7 @@ export function telemetryDetail(event: ExtensionTelemetryEvent, metrics: Extensi
   if (metrics.feature && FEATURES.includes(metrics.feature)) detail.feature = metrics.feature;
   if (metrics.source === 'Live' || metrics.source === 'Archive') detail.source = metrics.source;
   if (metrics.state && STATES.includes(metrics.state)) detail.state = metrics.state;
-  if (metrics.view === 'dag' || metrics.view === 'list' || metrics.view === 'grid') detail.view = metrics.view;
+  if (metrics.view === 'dag' || metrics.view === 'list' || metrics.view === 'grid' || metrics.view === 'timeline') detail.view = metrics.view;
   return detail;
 }
 

@@ -270,7 +270,11 @@ try {
     await page.waitForFunction(() => location.hash.includes('argoflow:run.view=grid'), {timeout: 15000, polling: 500});
     await shot(page, '04-workflow-grid-deeplink');
   }, {strict: STRICT_VIEW_SWITCH, warn: () => console.warn('[smoke][WARN] view-switch deep-link check failed'), screenshot: () => shot(page, '04-view-switch-failure')});
-  log('resource tab DAG rendered');
+  await clickButtonWithText(page, 'Timeline');
+  await page.waitForFunction(() => location.hash.includes('argoflow:run.view=timeline') &&
+    document.querySelector('.wf-workspace .wf-time-row'), {timeout: 15000});
+  await shot(page, '05-workflow-timeline');
+  log('resource tab DAG and timeline rendered');
 
   // Resource-tab document: fresh load after the deep link, so only the
   // extension lifecycle events of THIS document are asserted here.

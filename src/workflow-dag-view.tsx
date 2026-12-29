@@ -1,5 +1,6 @@
 import React from 'react';
 
+import {collapseBoundaries, failurePath} from './workflow-triage';
 import {GraphIconButton} from './graph-controls';
 import {workflowPhaseColor} from './workflow-resource';
 import {layoutWorkflowGraph, WORKFLOW_ARROW_MARKER, WORKFLOW_ARROW_PATH, workflowEdgePath} from './workflow-graph';
@@ -31,17 +32,31 @@ function useProgressiveCount(total: number): number {
   return count;
 }
 
-export function WorkflowDagView({nodes, selectedId, onSelect}: {
+export function WorkflowDagView({nodes: input, failureId, selectedId, onSelect}: {
+  failureId?: string;
   nodes: WorkflowNode[];
   selectedId?: string;
   onSelect(id: string): void;
 }) {
+  const [collapsed, setCollapsed] = React.useState(new Set<string>());
+  const nodes = React.useMemo(() => collapseBoundaries(input, collapsed), [input, collapsed]);
+  const attempts = React.useMemo(() => {
+    const result = new Map<string, string>();
+    for (const group of input) {
+      if (group.retryChildren.length > 1) group.retryChildren.forEach((id, i) =>
+        result.set(id, 'Try ' + (i + 1) + '/' + group.retryChildren.length));
+    }
+    return result;
+  }, [input]);
+  const path = React.useMemo(() => failurePath(input, failureId), [input, failureId]);
+  const groups = new Set(input.map(n => n.boundaryId));
+  const boundaries = input.filter(n => groups.has(n.id));
   const layout = React.useMemo(() => layoutWorkflowGraph(nodes), [nodes]);
   const fit = React.useMemo<ViewBox>(() => ({x: 0, y: 0, width: layout.width, height: layout.height}), [layout]);
   const [viewBox, setViewBox] = React.useState(fit);
   const [focusedId, setFocusedId] = React.useState<string>();
   const drag = React.useRef<{x: number; y: number; viewBox: ViewBox}>();
-  const positions = new Map(layout.positions.map(position => [position.id, position]));
+  const positions = React.useMemo(() => new Map(layout.positions.map(position => [position.id, position])), [layout]);
   const renderedCount = useProgressiveCount(nodes.length);
   const renderedNodes = nodes.slice(0, renderedCount);
   const renderedIds = new Set(renderedNodes.map(node => node.id));
@@ -61,6 +76,19 @@ export function WorkflowDagView({nodes, selectedId, onSelect}: {
   return (
     <div className="wf-dag-shell">
       <div className="wf-dag-controls" aria-label="DAG controls">
+        {boundaries.length > 0 && <select aria-label="Toggle workflow boundary" value="" onChange={e => {
+          const id = e.target.value;
+          const next = new Set(collapsed);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          setCollapsed(next);
+        }}>
+          <option value="" disabled>Boundaries ({collapsed.size} collapsed)</option>
+          {boundaries.map(n => <option key={n.id} value={n.id}>
+            {collapsed.has(n.id) ? 'Expand' : 'Collapse'} {n.displayName}
+          </option>)}
+        </select>}
+        {collapsed.size > 0 && <button type="button" onClick={() => setCollapsed(new Set())}>Expand all</button>}
         <GraphIconButton action="zoom-in" onClick={() => zoom(0.8)} />
         <GraphIconButton action="zoom-out" onClick={() => zoom(1.25)} />
         <GraphIconButton action="fit" onClick={() => setViewBox(fit)} />
@@ -98,7 +126,7 @@ export function WorkflowDagView({nodes, selectedId, onSelect}: {
           const from = positions.get(edge.from);
           const to = positions.get(edge.to);
           return from && to ? (
-            <path className="wf-dag-edge" d={workflowEdgePath(from, to)} fill="none" key={`${edge.from}-${edge.to}`} stroke="currentColor" markerEnd="url(#workflow-arrow)" />
+            <path data-path={path.has(edge.from) && path.has(edge.to)} className="wf-dag-edge" d={workflowEdgePath(from, to)} fill="none" key={`${edge.from}-${edge.to}`} stroke="currentColor" markerEnd="url(#workflow-arrow)" />
           ) : null;
         })}
         {renderedNodes.map(node => {
@@ -107,7 +135,9 @@ export function WorkflowDagView({nodes, selectedId, onSelect}: {
           return (
             <g
               key={node.id}
-              aria-label={`${node.displayName}: ${node.rawPhase || node.phase}`}
+              data-path={path.has(node.id)}
+              data-failure={failureId === node.id}
+              aria-label={`${node.displayName}: ${node.rawPhase || node.phase}${attempts.has(node.id) ? ", " + attempts.get(node.id) : ""}`}
               role="button"
               tabIndex={0}
               aria-pressed={selectedId === node.id}
@@ -122,6 +152,7 @@ export function WorkflowDagView({nodes, selectedId, onSelect}: {
                 }
               }}
             >
+              <title>{node.displayName} · {node.phase}{node.attempts > 1 ? ' · ' + node.attempts + ' attempts' : ''}</title>
               <rect
                 width="180"
                 height="60"
@@ -133,7 +164,10 @@ export function WorkflowDagView({nodes, selectedId, onSelect}: {
                 strokeDasharray={focusedId === node.id ? '6 3' : undefined}
               />
               <text className="wf-dag-label" x="10" y="24" fill="currentColor" fontSize="14" fontWeight="600">{node.displayName.slice(0, 24)}</text>
-              <text className="wf-dag-phase-label" x="10" y="45" fill={workflowPhaseColor(node.phase)} fontSize="12">{node.rawPhase || node.phase}</text>
+              <text className="wf-dag-phase-label" x="10" y="45" fill={workflowPhaseColor(node.phase)} fontSize="12">{(node.rawPhase || node.phase).slice(0, 12)}</text>
+              {(node.attempts > 1 || collapsed.has(node.id)) && <text x="170" y="45" textAnchor="end" fill="currentColor" fontSize="12">
+                {collapsed.has(node.id) ? '+ group' : attempts.get(node.id) ?? ('↻ ' + node.attempts + ' tries')}
+              </text>}
             </g>
           );
         })}
