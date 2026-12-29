@@ -13,10 +13,11 @@ export const WORKSPACE_QUERY_HASH_KEY = 'run.q';
 export const WORKSPACE_NODE_HASH_KEY = 'run.node';
 
 /** Deep-linked workspace view mode. */
-export type WorkspaceViewMode = 'dag' | 'list' | 'grid';
+export type WorkspaceViewMode = 'dag' | 'list' | 'grid' | 'timeline';
 
 /** Coerces a deep-linked view id; DAG stays unavailable above the node budget. */
 export function coerceWorkspaceView(value: string | undefined, largeWorkflow: boolean): WorkspaceViewMode {
+  if (value === 'timeline') return value;
   if (largeWorkflow) return value === 'grid' ? 'grid' : 'list';
   return value === 'list' || value === 'grid' ? value : 'dag';
 }

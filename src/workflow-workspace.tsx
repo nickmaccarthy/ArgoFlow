@@ -1,6 +1,8 @@
 import React from 'react';
 
 import {WORKFLOW_PHASES, type WorkflowManifest, type WorkflowPhase} from './workflow-resource';
+import {WorkflowTimeline} from './workflow-timeline';
+import {failureSummary, diagnostics, workflowsHref} from './workflow-triage';
 import {WorkflowDagView} from './workflow-dag-view';
 import {encodeNodePhases, filterWorkflowNodes, NODE_PHASES_HASH_KEY, normalizeWorkflowNodes, orderWorkflowNodesForDisplay} from './workflow-nodes';
 import type {WorkflowNode} from './workflow-nodes';
@@ -28,6 +30,19 @@ export function WorkflowWorkspace({workflow, podHref}: {workflow: WorkflowManife
   const [phases, setPhasesState] = React.useState<WorkflowPhase[]>(() => decodeWorkspaceHash(hashState, {largeWorkflow, nodes}).phases);
   const [selectedId, setSelectedId] = React.useState<string | undefined>(() => decodeWorkspaceHash(hashState, {largeWorkflow, nodes}).selectedId ?? defaultSelectedNodeId(nodes));
   const filtered = React.useMemo(() => filterWorkflowNodes(nodes, query, phases), [nodes, query, phases]);
+  const {first, count, timed, recoveredOnly} = React.useMemo(() => failureSummary(filtered, nodes), [filtered, nodes]);
+  const [copyStatus, setCopyStatus] = React.useState('');
+  const runHref = workflowsHref(workflow.metadata?.namespace, workflow.metadata?.name);
+  const podLink = first?.podName && podHref?.(first);
+  async function copyDiagnostics() {
+    try {
+      await navigator.clipboard.writeText(diagnostics(nodes, workflow.status?.phase));
+      setCopyStatus('Run diagnostics copied');
+    } catch {
+      setCopyStatus('Clipboard unavailable');
+    }
+  }
+  const details = React.useRef<HTMLDivElement>(null);
   const selected = nodes.find(node => node.id === selectedId);
 
   const changeView = (next: WorkspaceViewMode) => {
@@ -78,8 +93,6 @@ export function WorkflowWorkspace({workflow, podHref}: {workflow: WorkflowManife
     view
   }), [nodes.length, view]);
 
-  if (!nodes.length) return <p role="status" aria-live="polite">No workflow nodes are available yet.</p>;
-
   return (
     <section className="wf-workspace" aria-label="Workflow nodes">
       <div className="wf-workspace-header">
@@ -95,26 +108,49 @@ export function WorkflowWorkspace({workflow, podHref}: {workflow: WorkflowManife
           >DAG</button>
           <button type="button" aria-pressed={view === 'list'} onClick={() => changeView('list')}>List</button>
           <button type="button" aria-pressed={view === 'grid'} onClick={() => changeView('grid')}>Grid</button>
+          <button type="button" aria-pressed={view === 'timeline'} onClick={() => changeView('timeline')}>Timeline</button>
         </div>
       </div>
-      <div className="wf-node-toolbar">
-        <WorkflowNodeFilters
-          query={query}
-          selectedPhases={phases}
-          phases={[...WORKFLOW_PHASES, 'Unknown']}
-          setQuery={setQuery}
-          setPhases={changePhases}
-        />
+      <div className="wf-triage" data-failed={Boolean(first && !recoveredOnly)}>
+        {first && <>
+          <strong>{count} failed/error {count === 1 ? 'node' : 'nodes'}{filtered.length !== nodes.length ? ' in view' : ''}</strong>
+          <button type="button" onClick={() => {
+            selectNode(first.id);
+            window.requestAnimationFrame?.(() => details.current?.scrollIntoView?.({block: 'nearest'}));
+          }}>
+            {recoveredOnly ? 'Recovered retry' : timed ? 'Earliest recorded failure' : 'Inspect failure'} · {first.displayName}
+          </button>
+          {first.attempts > 1 && <span>{first.attempts} attempts</span>}
+          {podLink && <a className="wf-resource-link" href={podLink}>Pod logs</a>}
+        </>}
+        {runHref && <a href={runHref} className="wf-resource-link" target="_blank" rel="noopener noreferrer">Open in Argo Workflows ↗</a>}
+        <button type="button" title="Copy counts, phases and failure duration" onClick={copyDiagnostics}>Copy diagnostics</button>
+        <span role="status">{copyStatus}</span>
       </div>
-      {largeWorkflow ? <p id="large-workflow-notice" role="status">DAG is disabled above {DAG_NODE_LIMIT} nodes; use List for details or Grid for the full status overview.</p> : null}
-      {view === 'dag' && !largeWorkflow ? (
-        <WorkflowDagView nodes={filtered} selectedId={selectedId} onSelect={selectNode} />
-      ) : view === 'grid' ? (
-        <WorkflowNodeGrid nodes={filtered} selectedId={selectedId} onSelect={selectNode} onFilterPhases={changePhases} />
-      ) : (
-        <WorkflowNodeList nodes={filtered} onSelect={selectNode} />
-      )}
-      {selected ? <WorkflowNodeDetails node={selected} onSelect={selectNode} podHref={podHref} /> : null}
+      {!nodes.length ? <p role="status" aria-live="polite">No workflow nodes are available yet.</p> : <>
+        <div className="wf-node-toolbar">
+          <WorkflowNodeFilters
+            query={query}
+            selectedPhases={phases}
+            phases={[...WORKFLOW_PHASES, 'Unknown']}
+            setQuery={setQuery}
+            setPhases={changePhases}
+          />
+        </div>
+        {largeWorkflow ? <p id="large-workflow-notice" role="status">DAG is disabled above {DAG_NODE_LIMIT} nodes; use List for details, Grid for status or Timeline for durations.</p> : null}
+        {view === 'dag' && !largeWorkflow ? (
+          <WorkflowDagView failureId={recoveredOnly ? undefined : first?.id} nodes={filtered} selectedId={selectedId} onSelect={selectNode} />
+        ) : view === 'timeline' ? (
+          <WorkflowTimeline all={nodes} nodes={filtered} selectedId={selectedId} onSelect={selectNode} />
+        ) : view === 'grid' ? (
+          <WorkflowNodeGrid nodes={filtered} selectedId={selectedId} onSelect={selectNode} onFilterPhases={changePhases} />
+        ) : (
+          <WorkflowNodeList nodes={filtered} onSelect={selectNode} />
+        )}
+        <div ref={details}>
+          {selected ? <WorkflowNodeDetails node={selected} onSelect={selectNode} podHref={podHref} /> : null}
+        </div>
+      </>}
     </section>
   );
 }
