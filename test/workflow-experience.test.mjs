@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
+import {THEME_STYLES} from '../src/theme.ts';
 
 const [entry, applicationView, dag, nodes] = await Promise.all([
   readFile(new URL('../src/index.tsx', import.meta.url), 'utf8'),
@@ -11,7 +12,7 @@ const [entry, applicationView, dag, nodes] = await Promise.all([
 
 test('keeps extension UI names, focus treatment, and host-theme CSS scoped', () => {
   assert.match(applicationView, /#workflow-extension button:focus-visible/);
-  assert.match(applicationView, /body\[style\*="background: rgb\(16, 15, 15\)"\] #workflow-extension/);
+  assert.match(THEME_STYLES, /\.theme-dark #workflow-extension/);
   assert.match(applicationView, /wf-segmented button:disabled/);
   assert.match(entry, /WORKFLOW_EXTENSION_STYLES/);
   assert.match(entry, /Workflow view could not be rendered/);

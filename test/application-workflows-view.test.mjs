@@ -93,7 +93,7 @@ test('uses explicit source text and native accessible controls in the applicatio
   assert.match(source, /className: 'wf-run-link'/);
   assert.doesNotMatch(source, /\['Phase', 'Workflow', 'Template', 'Namespace', 'Started', 'Duration', 'Progress', 'Correlation'/);
   assert.match(source, /const value = event\.currentTarget\.value/);
-  assert.match(source, /background: rgb\(16, 15, 15\)/);
+  assert.match(source, /\$\{THEME_STYLES\}/);
   assert.match(source, /React\.createElement\('style', null, WORKFLOW_EXTENSION_STYLES\)/);
   assert.match(source, /loadWorkflowRunPage\(\{application, tree, archive, baseUrl, cursor, fetcher, signal: controller\.signal, source\}\)/);
 });

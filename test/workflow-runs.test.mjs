@@ -237,3 +237,30 @@ test('classifies a tree-level permission error before treating the tree as empty
   assert.equal(page.rows.length, 0);
   assert.equal(page.permissionDenied, 1);
 });
+
+test('standard labels infer only exact, in-scope matches without conflicting tracking', () => {
+  for (const key of ['app.kubernetes.io/part-of', 'app.kubernetes.io/instance']) {
+    const metadata = {name: 'run-1', namespace: 'payments', labels: {[key]: 'payments'}};
+    const result = correlateWorkflow({metadata}, application);
+    assert.equal(result.confidence, 'inferred');
+    assert.ok(result.reason.includes(key));
+    for (const change of [
+      {namespace: 'foreign'}, {labels: {[key]: 'payments-other'}},
+      {annotations: {'argocd.argoproj.io/tracking-id': 'other:argoproj.io/Workflow:payments/run-1'}}
+    ]) assert.equal(correlateWorkflow({metadata: {...metadata, ...change}}, application).confidence, 'unresolved');
+    assert.equal(correlateWorkflow({metadata}, application, identity(1)).confidence, 'verified');
+    assert.equal(correlateWorkflow({metadata}, application, identity(2)).confidence, 'unresolved');
+  }
+});
+
+test('a namespaced orphan needs independent evidence and remains inferred on a conventional label', async () => {
+  const orphan = {...identity(1), labels: {'app.kubernetes.io/part-of': 'payments'}};
+  const page = await loadWorkflowRunPage({
+    application, tree: {orphanedNodes: [orphan, identity(2)]},
+    fetcher: async url => new Response(JSON.stringify({apiVersion: 'argoproj.io/v1alpha1', kind: 'Workflow',
+      metadata: {namespace: 'payments', name: new URL(url, 'https://example.org').searchParams.get('resourceName')}}))
+  });
+  assert.equal(page.rows.length, 1);
+  assert.equal(page.rows[0].correlation.confidence, 'inferred');
+  assert.equal(page.excluded.length, 1);
+});

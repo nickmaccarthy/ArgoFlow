@@ -60,5 +60,5 @@ test('keeps large workflows out of the DAG and offers exact pages plus a dense g
   assert.match(list, /Remove \$\{value\} filter/);
   assert.match(list, /selectedPhases\.filter/);
   assert.match(list, /data-tooltip/);
-  assert.match(list, /Pending: '#E6A700'.*Unknown: '#52616B'/s);
+  assert.match(list, /background: workflowPhaseColor\(node.phase\)/);
 });
