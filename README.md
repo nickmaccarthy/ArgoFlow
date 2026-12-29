@@ -9,61 +9,38 @@
 </p>
 
 <p align="center">
-  <img alt="Tested with Argo CD 2.13.4 and 3.4.6" src="https://img.shields.io/badge/Argo%20CD-2.13.4%20%7C%203.4.6-0dadea">
+  <img alt="Tested with Argo CD 2.13.4 and 3.4.7" src="https://img.shields.io/badge/Argo%20CD-2.13.4%20%7C%203.4.7-0dadea">
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <a href="https://github.com/nickmaccarthy/ArgoFlow/actions/workflows/ci-release.yml"><img alt="CI status" src="https://github.com/nickmaccarthy/ArgoFlow/actions/workflows/ci-release.yml/badge.svg"></a>
   <a href="https://github.com/nickmaccarthy/ArgoFlow/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/nickmaccarthy/ArgoFlow?display_name=tag"></a>
 </p>
 
-Argo CD shows which Kubernetes resources belong to an Application. ArgoFlow adds the automation story: which event arrived, which Sensor consumed it, which trigger created a Workflow, and what happened inside that Workflow.
+When a Workflow fails, open its Application in Argo CD. ArgoFlow shows the first recorded failure, its upstream dependencies and the time spent in each step. For event-driven runs, you can trace the evidence from EventSource through Sensor to Workflow and Pod.
 
-No separate UI. No new backend. No BS.
+**[Install the init image](#install-with-the-oci-init-image)** · [Compatibility](#compatibility) · [Troubleshooting](#troubleshooting) · [Changelog](CHANGELOG.md)
 
+ArgoFlow uses the signed-in user's Argo CD access. It adds no backend, service account or CRDs. It does not submit, retry or delete Workflows.
 
 ## Screenshots
 
-### Events overview
+These examples come from the [v1.3.0 development build](https://github.com/nickmaccarthy/ArgoFlow/pull/23) on Argo CD 3.4.7. The v1.4.0 release changed distribution.
 
-Application-scoped EventSources, Sensors, EventBuses, health evidence, and verified chains in one view.
+| Timeline in light mode | Timeline in dark mode |
+| --- | --- |
+| ![Node durations in light mode](docs/screenshots/theme-3.4.7-05-workflow-timeline-light.png) | ![Node durations in dark mode](docs/screenshots/theme-3.4.7-05-workflow-timeline-dark.png) |
 
-![ArgoFlow Events overview](assets/screenshots/argoflow-events-overview.png)
+[Workflow runs](docs/screenshots/theme-3.4.7-01-workflows-view-light.png) · [Events](docs/screenshots/theme-3.4.7-02-events-view-dark.png) · [DAG](docs/screenshots/theme-3.4.7-03-workflow-dag-light.png) · [Grid](docs/screenshots/theme-3.4.7-04-workflow-grid-deeplink-dark.png)
 
-### Verified event chain
+<details>
+<summary>Earlier examples of event chains and large runs</summary>
 
-Filterable EventSource → Sensor → Workflow → Pod relationships, built only from direct evidence.
+![Verified event chain](assets/screenshots/argoflow-event-chain.png)
 
-![ArgoFlow verified event chain](assets/screenshots/argoflow-event-chain.png)
+![Large Workflow grid](assets/screenshots/argoflow-workflow-runs.png)
 
-### Workflow DAG
+![EventSource detail](assets/screenshots/argoflow-eventsource-detail.png)
 
-Searchable Workflow topology with status filtering, zoom, pan, and fit controls.
-
-![ArgoFlow Workflow DAG](assets/screenshots/argoflow-workflow-dag.png)
-
-### Large Workflow grid
-
-Bounded, color-coded status inspection for Workflows too large for a useful DAG.
-
-![ArgoFlow large Workflow grid](assets/screenshots/argoflow-workflow-runs.png)
-
-### EventSource detail
-
-Safe EventSource configuration, controller activity, named events, and condition evidence.
-
-![ArgoFlow EventSource detail](assets/screenshots/argoflow-eventsource-detail.png)
-
-## Why ArgoFlow?
-
-When using workflows events I found myself bounching between two differnt UI's, ArgoCD and Argo Worfkow.  The Argo Workflows UI leaves alot be desired and the disconnect made troubleshooting things very difficult, so I made ArgoFlow which bring it into one Application-scoped experience.
-
-- See recent Workflow runs managed by an Application.
-- Explore Workflow DAGs with search, status filters, zoom, pan, and fit controls.
-- Inspect `Workflow`, `WorkflowTemplate`, and `CronWorkflow` resources.
-- Review `EventSource`, `Sensor`, and `EventBus` controller state.
-- Follow verified EventSource → Sensor → Workflow → Pod relationships.
-- Distinguish healthy, active, blocked, failed, unknown, stale, and partial states.
-- Navigate directly to related Argo CD resources.
-- Keep existing Argo CD authentication, RBAC, and Application boundaries.
+</details>
 
 ## What it looks like
 
@@ -73,6 +50,10 @@ When using workflows events I found myself bounching between two differnt UI's, 
 | --- | --- |
 | **Workflows** | Browse bounded live Workflow runs, filter by status and lifecycle, and open the selected run. |
 | **Events** | Review Event infrastructure, health evidence, verified chains, and paths needing more evidence. |
+
+ArgoFlow reads up to **25 Workflow identities per page** from the Application tree, with up to six concurrent manifest requests. Filters apply to the current page. Clear filters and check adjacent pages before concluding a run is missing.
+
+A visible page with active runs refreshes every **15 seconds**. Polling pauses while loading or hidden and stops on errors or unavailable access. Use **Refresh** to retry. Copy the browser URL to share the current filters, page or node view. Recipients still need access to that Application. Review the URL for sensitive search terms before sharing.
 
 ### Resource tabs
 
@@ -109,7 +90,7 @@ ArgoFlow follows Argo CD’s light and dark layout classes, including changes wh
 
 ## Workflow ownership
 
-**Verified** runs have a managed tree identity, an Application owner UID, or direct Argo CD tracking metadata (the `argocd.argoproj.io/tracking-id` annotation or existing `argocd.argoproj.io/instance` tracking label). An orphaned tree entry alone cannot verify ownership.
+**Verified** runs have a managed tree identity, an Application owner UID, or direct Argo CD tracking metadata (the `argocd.argoproj.io/tracking-id` annotation or existing `argocd.argoproj.io/instance` tracking label). Tracking IDs can include the Application namespace, for example `team-a_payments:argoproj.io/Workflow:payments/run-1`. An orphaned tree entry alone cannot verify ownership.
 
 **Inferred** runs can match `app.kubernetes.io/part-of` or `app.kubernetes.io/instance` exactly to the Application name in its destination namespace. Template metadata in that namespace can also support inference. Conflicting Argo CD tracking blocks these fallbacks. Hover over the confidence label for the reason.
 
@@ -117,7 +98,7 @@ ArgoFlow follows Argo CD’s light and dark layout classes, including changes wh
 
 ## Verified event chains
 
-ArgoFlow correlates resources only when loaded configuration or controller metadata provides direct evidence.
+For event chains, ArgoFlow draws an edge only when loaded configuration or controller metadata provides direct evidence.
 
 ```mermaid
 flowchart LR
@@ -164,39 +145,14 @@ flowchart TB
 
 ## Installation
 
+Use **one** installation method per ArgoFlow deployment. The recommended [OCI init image](#install-with-the-oci-init-image) works with the existing Argo CD chart or a Kustomize overlay. The [archive installer](#install-from-a-github-release-archive) downloads from GitHub at Pod startup. You can also [build from source](#build-from-source).
+
 ### Requirements
 
 - Argo CD `>=2.13.4, <3.5`
 - Argo Workflows resources exposed in the Argo CD Application tree, including orphaned resources when AppProject orphaned-resource monitoring is enabled and `orphanedResources.ignore` does not exclude them
 - Argo Events resources for Event views and event-chain correlation
 - Node.js and npm when building from source
-
-### Build from source
-
-```bash
-git clone https://github.com/nickmaccarthy/ArgoFlow.git
-cd ArgoFlow
-npm ci
-npm run check
-```
-
-The production bundle is written to:
-
-```text
-dist/extension-workflows.js
-```
-
-### Load the extension in Argo CD
-
-Mount the built JavaScript file into every `argocd-server` Pod under `/tmp/extensions`. The deployed filename must begin with `extension` and end with `.js`:
-
-```text
-/tmp/extensions/extension-argoflow.js
-```
-
-Restart or roll out `argocd-server`, hard-refresh Argo CD, then open an Application. **Workflows** and **Events** appear beside the standard Application views; supported resources gain their own tabs.
-
-See Argo CD's [UI extension documentation](https://argo-cd.readthedocs.io/en/stable/developer-guide/extensions/ui-extensions/) for the supported bundle-loading contract.
 
 ### Install with the OCI init image
 
@@ -212,7 +168,6 @@ Merge these values into your existing Argo CD Helm release. Helm replaces lists,
 server:
   extensions:
     enabled: true
-    extensionList: []
   initContainers:
     - name: extension-argoflow
       image: ghcr.io/nickmaccarthy/argoflow:v1.4.0
@@ -281,7 +236,18 @@ patches:
 
 If your Deployment or server container has a different name, adjust its corresponding `name` field. If you already mount a shared extensions volume, reuse it and keep the existing server mount settings.
 
-After applying either configuration, wait for `argocd-server` to roll out. Update the image tag or digest to upgrade. Remove the init container or its Kustomize patch to uninstall ArgoFlow.
+#### Verify, upgrade or roll back
+
+Apply the change through your usual Helm or GitOps workflow. Adjust the namespace and Deployment name for your release.
+
+```bash
+kubectl -n argocd rollout status deployment/argocd-server
+kubectl -n argocd exec deployment/argocd-server -c argocd-server -- ls -l /tmp/extensions/
+```
+
+Expect one ArgoFlow bundle named `extension-argoflow.js`. Hard-refresh Argo CD, open an Application and check **Workflows** and **Events**. Other extensions can share this directory.
+
+To upgrade, change the image reference and roll out the server again. To roll back, restore the previous digest or switch back to the previous installer if it predates v1.4.0. To uninstall, remove only the ArgoFlow init container or its patch. Keep volumes needed by other extensions.
 
 #### Verify and mirror to Amazon ECR
 
@@ -316,6 +282,8 @@ Use `$mirror@$digest` in the init container's image field and grant the cluster 
 
 ### Install from a GitHub release archive
 
+Remove the ArgoFlow image init container first. Keep other entries in `extensionList`. The installer needs outbound access to the release assets.
+
 The Argo CD Helm chart also supports the Argo CD extension installer. Use the archive and checksum URLs for the same pinned release.
 
 ```yaml
@@ -328,12 +296,41 @@ server:
           - name: EXTENSION_NAME
             value: argoflow
           - name: EXTENSION_URL
-            value: https://github.com/nickmaccarthy/ArgoFlow/releases/download/v1.0.0/extension.tar.gz
+            value: https://github.com/nickmaccarthy/ArgoFlow/releases/download/v1.4.0/extension.tar.gz
           - name: EXTENSION_CHECKSUM_URL
-            value: https://github.com/nickmaccarthy/ArgoFlow/releases/download/v1.0.0/extension_checksums.txt
+            value: https://github.com/nickmaccarthy/ArgoFlow/releases/download/v1.4.0/extension_checksums.txt
 ```
 
 Apply the values through your existing Argo CD Helm release and wait for `argocd-server` to roll out. Change both URLs when upgrading or remove the entry to uninstall ArgoFlow.
+
+### Build from source
+
+Use Node.js 24 and npm as in CI. Local builds use the package version unless you supply `ARGOFLOW_VERSION`. Use a published bundle to reproduce a release.
+
+```bash
+git clone https://github.com/nickmaccarthy/ArgoFlow.git
+cd ArgoFlow
+npm ci
+npm run check
+```
+
+The production bundle is written to:
+
+```text
+dist/extension-workflows.js
+```
+
+### Load the extension in Argo CD
+
+Mount the built JavaScript file into every `argocd-server` Pod under `/tmp/extensions`. The deployed filename must begin with `extension` and end with `.js`:
+
+```text
+/tmp/extensions/extension-argoflow.js
+```
+
+Restart or roll out `argocd-server`, hard-refresh Argo CD, then open an Application. **Workflows** and **Events** appear beside the standard Application views; supported resources gain their own tabs.
+
+See Argo CD's [UI extension documentation](https://argo-cd.readthedocs.io/en/stable/developer-guide/extensions/ui-extensions/) for the supported bundle-loading contract.
 
 ### Local development lab
 
@@ -400,92 +397,37 @@ A partial page can still emit `run-page.loaded`. Check the state before interpre
 
 Supported contract: Argo CD `>=2.13.4, <3.5`.
 
-Interactive verification currently covers:
+The compatibility jobs install the init image into kind clusters and exercise the browser UI with these versions.
 
 | Argo CD | Argo Workflows | Argo Events | Result |
 | --- | --- | --- | --- |
-| 2.13.4 | 3.7.4 | 1.9.11 | Verified |
-| 3.4.6 | 3.7.4 | 1.9.11 | Verified |
+| 2.13.4 | 3.7.4 | 1.9.11 | CI passed |
+| 3.4.7 | 3.7.4 | 1.9.11 | CI passed |
 
-This range is a compatibility contract, not a claim that every intermediate Argo CD release has been tested.
+Only the two versions listed above run in the compatibility matrix. Intermediate versions remain untested by these jobs.
 
 ## Development
 
-```bash
-npm ci
-npm run check
-```
-
-`npm run check` runs:
-
-- TypeScript checking
-- Production Webpack build
-- Dependency-license validation
-- Deterministic large-fixture validation
-- Node test suite
-
-The CI compatibility job runs `scripts/e2e-smoke.mjs` against each pinned Argo CD
-version through `scripts/supervised-smoke.mjs`. The supervisor probes the
-port-forward's HTTP `/healthz` endpoint throughout the smoke, restarts the
-forward after two consecutive failed probes or a process exit, and fails if
-recovery cannot be verified (up to three restarts). It never reruns smoke
-assertions; the forward log is uploaded as `artifacts-portforward.log`.
-
-Useful paths:
-
-```text
-src/                         Extension source
-test/                        Model, UI-contract, scale, and security tests
-docs/adr/                    Architecture decisions
-docs/screenshots/            Compatibility and release evidence
-scripts/                     Local install and fixture tooling
-dist/extension-workflows.js  Production bundle
-```
-
-## Project status
-
-ArgoFlow is a working v1 proof of concept. Current implementation has been exercised against real Workflow and Event resources, including healthy, blocked, failed, unknown, fan-in, fan-out, stale, partial, permission-limited, and large-Workflow scenarios.
-
-Before the first public release:
-
-- Add public contribution and security-reporting guides.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and screenshot guidance. Follow [SECURITY.md](SECURITY.md) for sensitive reports.
 
 ## Roadmap
 
-- Easier installation and upgrades
-- Additional event-chain filters and layouts
-- Broader compatibility automation
-- Optional archive integration through an explicitly authorized proxy
-- Community-driven support for more Argo resource relationships
-
-Mutating Workflow or Event controls are deliberately out of scope unless the security and authorization model changes.
-
-## Contributing
-
-Issues, UX feedback, compatibility reports, and pull requests are welcome. For behavioral changes:
-
-1. Keep the extension read-only and Application-scoped.
-2. Preserve truthful unknown, partial, and permission states.
-3. Add the smallest regression test that proves the behavior.
-4. Run `npm run check` before opening a pull request.
+The [issue tracker](https://github.com/nickmaccarthy/ArgoFlow/issues) tracks proposals. **Server-side history and archive access are deferred** under [#5](https://github.com/nickmaccarthy/ArgoFlow/issues/5). The shipped extension has no archive provider. Choosing Archive without one shows an unavailable state. A proxy would need an enforceable Application ownership selector and authorization checks as described in [ADR 0003](docs/adr/0003-phase-1c-scale-and-paging-boundary.md). Inferred labels alone cannot provide this guarantee.
 
 ## Releases
 
-Merges to `main` run the full check suite and [semantic-release](https://semantic-release.gitbook.io/semantic-release/). Conventional Commit messages determine the next version (`fix:` patch, `feat:` minor, and `BREAKING CHANGE:` major). Each release creates a Git tag and GitHub Release with a ready-to-install `extension-argoflow-vX.Y.Z.js` bundle attached. This project does not publish to npm.
+[GitHub Releases](https://github.com/nickmaccarthy/ArgoFlow/releases) provide a versioned JavaScript bundle, `extension.tar.gz` and `extension_checksums.txt`. Starting with v1.4.0, the release workflow also publishes a signed [GHCR init image](https://github.com/nickmaccarthy/ArgoFlow/pkgs/container/argoflow). Use the version tag or verified index digest. A tag ending in `.sig` is a signature.
+
+See the [changelog](CHANGELOG.md) and [v1.4.0 release evidence](docs/release-evidence-1.4.0.md) for the tested scope. Older release records, planning documents and mockups describe their original milestones.
 
 ## License
 
 Copyright 2026 Nicholas MacCarthy. Licensed under the [Apache License 2.0](LICENSE).
 
-## Release evidence
-
-- [Current 0.4.0 evidence](docs/release-evidence-0.4.0.md)
-- [Release evidence template](docs/release-evidence-template.md)
-- [Product requirements](docs/argo-cd-workflows-events-extension-prd.md)
-
 ## Troubleshooting
 
-- **No ArgoFlow views:** hard-refresh the browser, confirm the `argocd-server` rollout completed, and verify exactly one enabled extension bundle exists under `/tmp/extensions`.
+- **Init container fails:** check Pod events for image pull failures. For copy errors, confirm the shared volume is writable at `/tmp/extensions` in the init container and mounted in the server.
+- **No ArgoFlow views:** hard-refresh the browser, confirm the `argocd-server` rollout completed, and verify exactly one enabled ArgoFlow bundle exists under `/tmp/extensions`.
 - **A chain stops at Unknown:** open **Connections needing evidence** and inspect the named Sensor or trigger. ArgoFlow will not invent an edge without direct evidence.
 - **Some resources are missing:** confirm they belong to the same Argo CD Application and that the current user can read them through Argo CD.
 - **Large Workflow opens as a list:** expected above the 250-node DAG budget; use List, Grid or Timeline for bounded rendering.
