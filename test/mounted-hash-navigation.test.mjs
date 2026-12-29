@@ -316,9 +316,11 @@ test('timeline deep links, filters and scrolls to the last of 5,000 nodes with b
       port.dispatchEvent(new dom.window.Event('scroll'));
     });
     assert.match(rows()[rows().length - 1].textContent, /n4999/);
+    await render(React.createElement(WorkflowWorkspace, {workflow: {status: {nodes: {...nodes}}}}), dom.container);
+    assert.match(rows()[rows().length - 1].textContent, /n4999/);
     await navigate(dom, '#argoflow:run.view=timeline&argoflow:run.phases=Error');
     assert.equal(rows().length, 1);
-    assert.equal(port.scrollTop, 0);
+    assert.equal(dom.container.querySelector('[aria-label="Workflow timeline"]').scrollTop, 0);
     act(() => { rows()[0].click(); });
     assert.equal(parseHashState(dom.window.location.hash)['run.node'], 'n42');
   } finally { dom.cleanup(); }

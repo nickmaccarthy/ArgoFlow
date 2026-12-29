@@ -71,3 +71,15 @@ test('recovery links require a configured HTTPS base and valid resource names', 
   }
   assert.equal(workflowsHref('ns', '../admin', base), undefined);
 });
+
+test('a recovered nested attempt cannot obscure a later failure outside the retry', () => {
+  const nodes = normalize({
+    retry: {type: 'Retry', phase: 'Succeeded', children: ['old', 'new']},
+    old: {type: 'DAG', phase: 'Failed', children: ['inner']},
+    inner: {boundaryID: 'old', phase: 'Failed', finishedAt: start, children: ['later']},
+    new: {phase: 'Succeeded'},
+    later: {phase: 'Error', finishedAt: finish}
+  });
+  assert.equal(failureSummary(nodes).first.id, 'later');
+  assert.equal(failureSummary([nodes[2]], nodes).recoveredOnly, true);
+});
