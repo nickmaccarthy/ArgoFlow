@@ -266,3 +266,60 @@ test('reverse host ordering keeps the incoming Application\'s owner-less cursor'
     dom.cleanup();
   }
 });
+
+test('failed workflow links, boundary controls and safe copy work together', async () => {
+  const dom = installDom();
+  try {
+    dom.window.argoFlowWorkflowsBaseUrl = 'https://ops.example/argo';
+    let copied;
+    Object.defineProperty(dom.window.navigator, 'clipboard', {value: {writeText: async text => { copied = text; }}});
+    const run = {metadata: workflow.metadata, status: {phase: 'Failed', nodes: {
+      root: {type: 'DAG', children: ['retry']},
+      retry: {type: 'Retry', boundaryID: 'root', children: ['first', 'last']},
+      first: {type: 'Pod', boundaryID: 'root', phase: 'Failed', finishedAt: '2026-05-01T00:00:00Z', message: 'sensitive'},
+      last: {type: 'Pod', boundaryID: 'root', phase: 'Error', finishedAt: '2026-05-01T00:01:00Z'}
+    }}};
+    await render(React.createElement(WorkflowWorkspace, {workflow: run, podHref: n => '/logs/' + n.id}), dom.container);
+    const find = selector => dom.container.querySelector(selector);
+    assert.equal(find('.wf-triage a').getAttribute('href'), '/logs/first');
+    assert.equal(find('.wf-triage a[target]').href, 'https://ops.example/argo/workflows/workflows/demo');
+    assert.equal(dom.container.querySelectorAll('g[data-path=true]').length, 3);
+    assert.match(find('g[data-failure=true]').textContent, /Try 1\/2/);
+    const select = find('select[aria-label="Toggle workflow boundary"]');
+    act(() => {
+      select.value = 'root';
+      select.dispatchEvent(new dom.window.Event('change', {bubbles: true}));
+    });
+    assert.equal(dom.container.querySelectorAll('g[role=button]').length, 1);
+    const click = text => [...dom.container.querySelectorAll('button')].find(b => b.textContent.includes(text)).click();
+    act(() => { click('Expand all'); click('Earliest recorded failure'); });
+    assert.equal(find('.wf-node-details h4').textContent, 'first');
+    await act(async () => { click('Copy diagnostics'); });
+    assert.equal(JSON.parse(copied).failedOrError, 2);
+    assert.doesNotMatch(copied, /sensitive|first|demo/);
+  } finally { dom.cleanup(); }
+});
+
+test('timeline deep links, filters and scrolls to the last of 5,000 nodes with bounded rows', async () => {
+  const dom = installDom('#argoflow:run.view=timeline');
+  try {
+    const nodes = Object.fromEntries(Array.from({length: 5000}, (_, i) => ['n' + i, {
+      phase: i === 42 ? 'Error' : 'Succeeded', startedAt: '2026-01-01T00:00:00Z', finishedAt: '2026-01-01T00:01:00Z'
+    }]));
+    await render(React.createElement(WorkflowWorkspace, {workflow: {status: {nodes}}}), dom.container);
+    const rows = () => dom.container.querySelectorAll('.wf-time-row');
+    const port = dom.container.querySelector('[aria-label="Workflow timeline"]');
+    assert.equal(pressed(dom.container, 'Timeline'), true);
+    assert.ok(rows().length <= 16);
+    act(() => {
+      port.scrollTop = 4989 * 38;
+      port.dispatchEvent(new dom.window.Event('scroll'));
+    });
+    assert.match(rows()[rows().length - 1].textContent, /n4999/);
+    await navigate(dom, '#argoflow:run.view=timeline&argoflow:run.phases=Error');
+    assert.equal(rows().length, 1);
+    assert.equal(port.scrollTop, 0);
+    act(() => { rows()[0].click(); });
+    assert.equal(parseHashState(dom.window.location.hash)['run.node'], 'n42');
+  } finally { dom.cleanup(); }
+});
