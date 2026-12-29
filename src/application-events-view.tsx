@@ -39,10 +39,10 @@ export function applicationEventRows(data?: EventChainData): EventRow[] {
 function EventStats({rows}: {rows: EventRow[]}) {
   const needsAttention = rows.filter(row => row.state === 'Blocked' || row.state === 'Failed' || row.state === 'Unknown').length;
   const values: Array<[string, number, string]> = [
-    ['EventSources', rows.filter(row => row.kind === 'EventSource').length, '#0dadea'],
-    ['Sensors', rows.filter(row => row.kind === 'Sensor').length, '#18be94'],
-    ['EventBuses', rows.filter(row => row.kind === 'EventBus').length, '#7d5bbe'],
-    ['Needs attention', needsAttention, needsAttention ? '#f5a623' : '#18be94']
+    ['EventSources', rows.filter(row => row.kind === 'EventSource').length, 'var(--wf-running)'],
+    ['Sensors', rows.filter(row => row.kind === 'Sensor').length, 'var(--wf-succeeded)'],
+    ['EventBuses', rows.filter(row => row.kind === 'EventBus').length, 'var(--wf-error)'],
+    ['Needs attention', needsAttention, needsAttention ? 'var(--wf-pending)' : 'var(--wf-succeeded)']
   ];
   return <div className="wf-stats" aria-label="Event resource summary">{values.map(([label, value, color]) => <div className="wf-stat" key={label} style={{'--wf-accent': color} as React.CSSProperties}><strong>{value}</strong><span>{label}</span></div>)}</div>;
 }

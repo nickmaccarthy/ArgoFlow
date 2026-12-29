@@ -77,6 +77,6 @@ test('handles active, partial, and unknown Workflow state', () => {
 });
 
 test('gives every phase a visible status color', () => {
-  for (const phase of [...WORKFLOW_PHASES, 'Unknown']) assert.match(workflowPhaseColor(phase), /^#[0-9A-F]{6}$/);
+  for (const phase of [...WORKFLOW_PHASES, 'Unknown']) assert.equal(workflowPhaseColor(phase), `var(--wf-${phase.toLowerCase()})`);
   assert.notEqual(workflowPhaseColor('Running'), workflowPhaseColor('Failed'));
 });

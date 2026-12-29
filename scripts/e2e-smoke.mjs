@@ -146,6 +146,29 @@ async function shot(page, name) {
   await page.screenshot({path: `artifacts/${name}.png`, fullPage: true});
 }
 
+// Exercise the same layout classes used by Argo CD without persisting a user preference.
+async function themeShots(page, name) {
+  const root = await page.waitForSelector('#workflow-extension', {timeout: 15000});
+  const host = await root.evaluateHandle(el => el.closest('.theme-light, .theme-dark'));
+  const original = await host.evaluate(el => el.classList.contains('theme-dark') ? 'dark' : 'light');
+  const apply = theme => host.evaluate((el, value) => {
+    el.classList.toggle('theme-light', value === 'light');
+    el.classList.toggle('theme-dark', value === 'dark');
+  }, theme);
+  try {
+    for (const theme of ['light', 'dark']) {
+      await apply(theme);
+      const observed = await root.evaluate(el => getComputedStyle(el).colorScheme);
+      assert.equal(observed, theme);
+      await root.screenshot({path: `artifacts/${name}-${theme}.png`});
+    }
+  } finally {
+    await apply(original);
+    await host.dispose();
+    await root.dispose();
+  }
+}
+
 try {
 const browser = await puppeteer.launch({
   executablePath: CHROME_PATH,
@@ -215,6 +238,7 @@ try {
   mark('fixture_row_wait');
   await textExists(page, '#workflow-extension', WORKFLOW_NAME, RUN_PAGE_TIMEOUT_MS);
   await shot(page, '01-workflows-view');
+  await themeShots(page, '01-workflows-view');
   log('workflows view rendered with the fixture run');
 
   // App-view telemetry contract, asserted in THIS document: the deep-link
@@ -229,6 +253,7 @@ try {
   await page.waitForSelector('#workflow-extension');
   await textExists(page, '#workflow-extension', 'EventSource', 60000);
   await shot(page, '02-events-view');
+  await themeShots(page, '02-events-view');
   log('events view rendered');
 
   // Deep link straight into the Workflow resource extension tab and its DAG.
@@ -259,6 +284,7 @@ try {
     }
   }
   await shot(page, '03-workflow-dag');
+  await themeShots(page, '03-workflow-dag');
 
   // Deep-link state: switching views writes namespaced hash keys. This single
   // toggle-click assertion runs warn-only (ARGOFLOW_SMOKE_STRICT=1 makes it
@@ -269,11 +295,13 @@ try {
     await clickButtonWithText(page, 'Grid');
     await page.waitForFunction(() => location.hash.includes('argoflow:run.view=grid'), {timeout: 15000, polling: 500});
     await shot(page, '04-workflow-grid-deeplink');
+    await themeShots(page, '04-workflow-grid-deeplink');
   }, {strict: STRICT_VIEW_SWITCH, warn: () => console.warn('[smoke][WARN] view-switch deep-link check failed'), screenshot: () => shot(page, '04-view-switch-failure')});
   await clickButtonWithText(page, 'Timeline');
   await page.waitForFunction(() => location.hash.includes('argoflow:run.view=timeline') &&
     document.querySelector('.wf-workspace .wf-time-row'), {timeout: 15000});
   await shot(page, '05-workflow-timeline');
+  await themeShots(page, '05-workflow-timeline');
   log('resource tab DAG and timeline rendered');
 
   // Resource-tab document: fresh load after the deep link, so only the

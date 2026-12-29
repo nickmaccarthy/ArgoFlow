@@ -1,4 +1,5 @@
 import React from 'react';
+import {THEME_STYLES} from './theme.ts';
 
 import {workflowsHref} from './workflow-triage';
 import {argoResourceHref} from './argo-resource-link.ts';
@@ -152,14 +153,11 @@ export interface ApplicationWorkflowsViewProps extends ApplicationViewExtensionP
 }
 
 export const WORKFLOW_EXTENSION_STYLES = `
-#workflow-extension { --wf-border: rgba(109,127,139,.35); --wf-panel: #fff; --wf-muted: #6d7f8b; color: inherit; line-height: 1.45; }
-body[style*="background: rgb(16, 15, 15)"] #workflow-extension { color: #fff; color-scheme: dark; }
-body[style*="background: rgb(16, 15, 15)"] #workflow-extension { --wf-panel: #1b2733; --wf-muted: #a8b3bd; }
-body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-resource-link, body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-node-pod-link { color: #6ccff2; }
+${THEME_STYLES}
 #workflow-extension *, #workflow-extension *::before, #workflow-extension *::after { box-sizing: border-box; }
 #workflow-extension button, #workflow-extension input, #workflow-extension select { color: inherit; font: inherit; }
 #workflow-extension button, #workflow-extension select, #workflow-extension input { border: 1px solid var(--wf-border); border-radius: 4px; background: var(--wf-panel); min-height: 2.25rem; }
-#workflow-extension button:focus-visible, #workflow-extension input:focus-visible, #workflow-extension select:focus-visible, #workflow-extension [role="button"]:focus-visible { outline: 3px solid #0b74de; outline-offset: 2px; }
+#workflow-extension button:focus-visible, #workflow-extension input:focus-visible, #workflow-extension select:focus-visible, #workflow-extension [role="button"]:focus-visible { outline: 3px solid var(--wf-link); outline-offset: 2px; }
 #workflow-extension .workflow-phase { border: 1px solid currentColor; border-radius: 1rem; display: inline-block; padding: .1rem .5rem; }
 #workflow-extension .workflow-message { border-inline-start: 3px solid currentColor; padding-inline-start: .5rem; }
 #workflow-extension h3 { font-size: 1.65rem; font-weight: 400; line-height: 1.2; }
@@ -169,7 +167,7 @@ body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-resource-link
 #workflow-extension .wf-view-header p { color: var(--wf-muted); margin: .25rem 0 0; }
 #workflow-extension .wf-refresh { cursor: pointer; padding: .35rem .8rem; }
 #workflow-extension .wf-stats { display: grid; gap: .75rem; grid-template-columns: repeat(4, minmax(7rem, 1fr)); margin-bottom: 1rem; }
-#workflow-extension .wf-stat { background: var(--wf-panel); border: 1px solid var(--wf-border); border-top: 3px solid var(--wf-accent, #6d7f8b); border-radius: 4px; padding: .7rem .8rem; }
+#workflow-extension .wf-stat { background: var(--wf-panel); border: 1px solid var(--wf-border); border-top: 3px solid var(--wf-accent, var(--wf-muted)); border-radius: 4px; padding: .7rem .8rem; }
 #workflow-extension .wf-stat strong { display: block; font-size: 1.35rem; line-height: 1.2; }
 #workflow-extension .wf-stat span { color: var(--wf-muted); font-size: .78rem; text-transform: uppercase; }
 #workflow-extension .wf-toolbar { align-items: end; background: var(--wf-panel); border: 1px solid var(--wf-border); border-radius: 4px; display: grid; gap: .75rem; grid-template-columns: minmax(14rem, 2fr) repeat(3, minmax(9rem, 1fr)); padding: .8rem; }
@@ -192,7 +190,7 @@ body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-resource-link
 #workflow-extension .wf-runs-table th:nth-child(4) { width: 9rem; }
 #workflow-extension .wf-runs-table th:nth-child(5) { width: 7rem; }
 #workflow-extension .wf-runs-table th:nth-child(6) { width: 6rem; }
-#workflow-extension .wf-run-link { color: #0b74de; display: block; font-weight: 600; overflow: hidden; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+#workflow-extension .wf-run-link { color: var(--wf-link); display: block; font-weight: 600; overflow: hidden; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 #workflow-extension .wf-run-link:hover { text-decoration: underline; }
 #workflow-extension .wf-meta { color: var(--wf-muted); display: block; font-size: .75rem; margin-top: .15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #workflow-extension .wf-source { border: 1px solid var(--wf-border); border-radius: 1rem; display: inline-block; font-size: .75rem; padding: .1rem .45rem; }
@@ -205,15 +203,15 @@ body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-resource-link
 #workflow-extension .wf-summary-item:nth-child(n+5) { border-top: 1px solid var(--wf-border); }
 #workflow-extension .wf-summary-label { color: var(--wf-muted); font-size: .72rem; font-weight: 600; margin-bottom: .18rem; text-transform: uppercase; }
 #workflow-extension .wf-summary-value { font-weight: 500; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#workflow-extension .wf-resource-link, #workflow-extension .wf-node-pod-link { color: #087ca7; font-weight: 600; text-decoration: none; }
+#workflow-extension .wf-resource-link, #workflow-extension .wf-node-pod-link { color: var(--wf-link); font-weight: 600; text-decoration: none; }
 #workflow-extension .wf-resource-link:hover, #workflow-extension .wf-node-pod-link:hover { text-decoration: underline; }
 #workflow-extension .wf-workspace { border-top: 1px solid var(--wf-border); padding-top: 1rem; }
 #workflow-extension .wf-workspace-header { align-items: center; display: flex; gap: 1rem; justify-content: space-between; margin-bottom: .75rem; }
 #workflow-extension .wf-workspace-header, #workflow-extension .wf-dag-controls { flex-wrap: wrap; }
 #workflow-extension .wf-triage { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .75rem; }
-#workflow-extension .wf-triage[data-failed=true] { border-left: 4px solid #e96d76; background: rgba(233,109,118,.08); padding: .65rem; }
+#workflow-extension .wf-triage[data-failed=true] { border-left: 4px solid var(--wf-failed); background: rgba(233,109,118,.08); padding: .65rem; }
 #workflow-extension .wf-triage button { padding: .3rem .6rem; cursor: pointer; overflow-wrap: anywhere; }
-#workflow-extension .wf-dag-edge[data-path=true] { color: #cf4959; stroke-width: 3; }
+#workflow-extension .wf-dag-edge[data-path=true] { color: var(--wf-failed); stroke-width: 3; }
 #workflow-extension g[data-path=true] .wf-dag-card { fill: rgba(233,109,118,.12); }
 #workflow-extension g[data-failure=true] .wf-dag-card { stroke-width: 5; }
 #workflow-extension .wf-dag-controls select { max-width: 50%; margin-right: auto; }
@@ -231,7 +229,7 @@ body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-resource-link
 #workflow-extension .wf-segmented button { border-radius: 0; cursor: pointer; min-width: 4.5rem; padding: .3rem .75rem; }
 #workflow-extension .wf-segmented button:first-child { border-radius: 4px 0 0 4px; }
 #workflow-extension .wf-segmented button:last-child { border-radius: 0 4px 4px 0; margin-inline-start: -1px; }
-#workflow-extension .wf-segmented button[aria-pressed="true"] { background: #0dadea; border-color: #0dadea; color: #fff; }
+#workflow-extension .wf-segmented button[aria-pressed="true"] { background: var(--wf-running); border-color: var(--wf-running); color: var(--wf-panel); }
 #workflow-extension .wf-segmented button:disabled { background: rgba(109,127,139,.1); border-color: var(--wf-border); color: var(--wf-muted); cursor: not-allowed; opacity: .45; }
 #workflow-extension .wf-node-toolbar { align-items: end; background: var(--wf-panel); border: 1px solid var(--wf-border); border-radius: 4px; display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: .75rem; padding: .7rem .8rem; }
 #workflow-extension .wf-node-filters { align-items: end; display: flex; gap: .75rem; width: 100%; }
@@ -241,7 +239,7 @@ body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-resource-link
 #workflow-extension .wf-active-filters button { align-items: center; background: rgba(13,173,234,.08); border-color: rgba(13,173,234,.35); border-radius: 1rem; cursor: pointer; display: inline-flex; gap: .35rem; min-height: 1.8rem; padding: .12rem .55rem; }
 #workflow-extension .wf-active-filters button:hover { background: rgba(13,173,234,.16); }
 #workflow-extension .wf-active-filters button span { font-size: 1rem; line-height: 1; }
-#workflow-extension .wf-active-filters .wf-clear-filters { background: transparent; border-color: transparent; color: #087ca7; }
+#workflow-extension .wf-active-filters .wf-clear-filters { background: transparent; border-color: transparent; color: var(--wf-link); }
 #workflow-extension .wf-dag-shell { background: var(--wf-panel); border: 1px solid var(--wf-border); border-radius: 4px; overflow: hidden; }
 #workflow-extension .wf-dag-controls { align-items: center; border-bottom: 1px solid var(--wf-border); display: flex; gap: .4rem; justify-content: flex-end; padding: .45rem .6rem; }
 #workflow-extension .wf-dag-controls button { cursor: pointer; min-height: 1.85rem; padding: .15rem .55rem; }
@@ -261,9 +259,9 @@ body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-resource-link
 #workflow-extension .wf-node-message pre { background: #17212b; border-radius: 4px; color: #e6edf3; margin: .3rem 0 0; max-height: 12rem; overflow: auto; padding: .75rem; white-space: pre-wrap; }
 #workflow-extension .wf-node-related { display: flex; flex-wrap: wrap; gap: .35rem; }
 #workflow-extension .wf-node-related > strong { flex-basis: 100%; }
-#workflow-extension .wf-node-related-button, #workflow-extension .wf-node-table-button { background: transparent; border: 0; color: #087ca7; cursor: pointer; min-height: auto; padding: .15rem .2rem; text-align: left; }
+#workflow-extension .wf-node-related-button, #workflow-extension .wf-node-table-button { background: transparent; border: 0; color: var(--wf-link); cursor: pointer; min-height: auto; padding: .15rem .2rem; text-align: left; }
 #workflow-extension .wf-node-related-button:hover, #workflow-extension .wf-node-table-button:hover { text-decoration: underline; }
-#workflow-extension .wf-node-suspended, #workflow-extension .wf-template-definition-notice { background: rgba(13,173,234,.08); border-inline-start: 3px solid #0dadea; padding: .6rem .75rem; }
+#workflow-extension .wf-node-suspended, #workflow-extension .wf-template-definition-notice { background: rgba(13,173,234,.08); border-inline-start: 3px solid var(--wf-running); padding: .6rem .75rem; }
 #workflow-extension .wf-node-table { background: var(--wf-panel); border: 1px solid var(--wf-border); border-radius: 4px; overflow: hidden; }
 #workflow-extension .wf-node-table-header { background: rgba(109,127,139,.08); color: var(--wf-muted); font-size: .75rem; letter-spacing: .02em; text-transform: uppercase; }
 #workflow-extension .wf-node-table-row { border-color: var(--wf-border) !important; }
@@ -284,7 +282,7 @@ body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-resource-link
 #workflow-extension .wf-status-legend { display: flex; flex-wrap: wrap; gap: .35rem .7rem; }
 #workflow-extension .wf-status-legend button { align-items: center; background: transparent; border-color: transparent; display: inline-flex; font-size: .75rem; gap: .3rem; min-height: 1.7rem; padding: .12rem .28rem; }
 #workflow-extension .wf-status-legend button:hover, #workflow-extension .wf-status-legend button[aria-pressed="true"] { background: rgba(13,173,234,.08); border-color: var(--wf-border); }
-#workflow-extension .wf-status-legend button[aria-pressed="true"] { box-shadow: inset 0 -2px #0dadea; }
+#workflow-extension .wf-status-legend button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--wf-running); }
 #workflow-extension .wf-status-legend i { border: 1px solid rgba(0,0,0,.12); border-radius: 2px; height: .7rem; width: .7rem; }
 #workflow-extension .wf-status-focus-actions { align-items: center; background: rgba(13,173,234,.08); border-bottom: 1px solid var(--wf-border); display: flex; flex-wrap: wrap; gap: .45rem; padding: .45rem .7rem; }
 #workflow-extension .wf-status-focus-actions span { font-size: .82rem; font-weight: 600; margin-inline-end: auto; }
@@ -292,7 +290,7 @@ body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-resource-link
 #workflow-extension .wf-status-grid { display: grid; gap: 3px; grid-auto-rows: var(--wf-grid-cell); grid-template-columns: repeat(auto-fill, var(--wf-grid-cell)); padding: .7rem; }
 #workflow-extension .wf-status-cell { border: 1px solid rgba(0,0,0,.18); border-radius: 2px; box-shadow: inset 0 1px rgba(255,255,255,.28); cursor: pointer; height: var(--wf-grid-cell); min-height: var(--wf-grid-cell); padding: 0; position: relative; width: var(--wf-grid-cell); }
 #workflow-extension .wf-status-cell:hover { filter: brightness(.88); transform: scale(1.08); }
-#workflow-extension .wf-status-cell[aria-pressed="true"] { outline: 3px solid #17212b; outline-offset: 1px; }
+#workflow-extension .wf-status-cell[aria-pressed="true"] { outline: 3px solid var(--wf-link); outline-offset: 1px; }
 #workflow-extension .wf-status-cell[data-dimmed="true"] { filter: grayscale(.6); opacity: .12; }
 #workflow-extension .wf-status-cell[data-dimmed="true"]:hover, #workflow-extension .wf-status-cell[data-dimmed="true"]:focus-visible { opacity: 1; }
 #workflow-extension .wf-status-cell::after { background: #17212b; border-radius: 3px; color: #fff; content: attr(data-tooltip); font-size: .75rem; font-weight: 500; left: 50%; opacity: 0; padding: .32rem .48rem; pointer-events: none; position: absolute; top: calc(100% + 6px); transform: translateX(-50%); transition: opacity .1s; white-space: nowrap; z-index: 20; }
@@ -301,7 +299,7 @@ body[style*="background: rgb(16, 15, 15)"] #workflow-extension .wf-resource-link
 #workflow-extension .wf-template-graph-shell { background: var(--wf-panel); border: 1px solid var(--wf-border); border-radius: 4px; overflow: hidden; }
 #workflow-extension .wf-template-graph-note { border-bottom: 1px solid var(--wf-border); color: var(--wf-muted); font-size: .8rem; margin: 0; padding: .55rem .75rem; }
 #workflow-extension .wf-template-graph { display: block; height: 24rem; width: 100%; }
-#workflow-extension .wf-template-card { stroke: #0dadea; filter: drop-shadow(0 1px 1px rgba(20,40,55,.12)); }
+#workflow-extension .wf-template-card { stroke: var(--wf-running); filter: drop-shadow(0 1px 1px rgba(20,40,55,.12)); }
 #workflow-extension .wf-template-type { fill: var(--wf-muted); font-size: 12px; }
 #workflow-extension .wf-template-label { fill: currentColor; font-size: 14px; }
 #workflow-extension .wf-related-runs-header { align-items: center; display: flex; gap: 1rem; justify-content: space-between; margin: 1.25rem 0 .6rem; }
@@ -492,7 +490,7 @@ function RunStats({rows}: {rows: WorkflowRunRow[]}) {
   const succeeded = rows.filter(row => row.phase === 'Succeeded').length;
   const failed = rows.filter(row => row.phase === 'Failed' || row.phase === 'Error').length;
   return React.createElement('div', {className: 'wf-stats', 'aria-label': 'Current page summary'},
-    [['Runs', rows.length, '#6d7f8b'], ['Active', active, '#0dadea'], ['Succeeded', succeeded, '#18be94'], ['Failed', failed, '#e96d76']].map(([label, value, color]) =>
+    [['Runs', rows.length, 'var(--wf-muted)'], ['Active', active, 'var(--wf-running)'], ['Succeeded', succeeded, 'var(--wf-succeeded)'], ['Failed', failed, 'var(--wf-failed)']].map(([label, value, color]) =>
       React.createElement('div', {className: 'wf-stat', key: String(label), style: {'--wf-accent': color} as React.CSSProperties}, React.createElement('strong', null, String(value)), React.createElement('span', null, String(label)))
     )
   );
